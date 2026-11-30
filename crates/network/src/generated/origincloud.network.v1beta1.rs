@@ -2291,11 +2291,18 @@ pub struct VpnConnection {
     /// Refused on a `vpn_connection::Type::Wireguard` connection.
     #[prost(enumeration = "vpn_connection::IpsecProfile", tag = "6")]
     pub ipsec_profile: i32,
-    /// The preshared key both ends authenticate with. Always empty for now.
+    /// The preshared key both ends authenticate with: 32 random bytes,
+    /// base64-encoded (44 characters), as WireGuard writes a preshared key and
+    /// as the far end's IPsec configuration takes it. Set only in the response
+    /// that created the connection or rotated its key, and empty everywhere
+    /// else: in a Get, a List, a later GetOperation of that same operation, and
+    /// the response to a repeat of that request with the same `request_id`.
     #[prost(string, tag = "7")]
     pub pre_shared_key: ::prost::alloc::string::String,
     /// The gateway side's WireGuard public key for this connection, as
-    /// WireGuard writes it, on a `vpn_connection::Type::Wireguard` connection. Always empty for now.
+    /// WireGuard writes it, on a `vpn_connection::Type::Wireguard` connection: the far end's peer
+    /// public key. Not a secret; generated with the connection and replaced
+    /// when its key is rotated. Empty on an `vpn_connection::Type::Ipsec` connection.
     #[prost(string, tag = "8")]
     pub wireguard_public_key: ::prost::alloc::string::String,
     /// Where your device reaches the gateway on a `vpn_connection::Type::Wireguard` connection: the
@@ -2511,7 +2518,8 @@ pub struct CreateVpnConnectionRequest {
     #[prost(message, optional, tag = "2")]
     pub vpn_connection: ::core::option::Option<VpnConnection>,
     /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of creating a second VPN connection.
+    /// operation, without the preshared key, instead of creating a second VPN
+    /// connection.
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
@@ -2528,6 +2536,17 @@ pub struct UpdateVpnConnectionRequest {
     /// A UUID; a repeat with the same id returns the first request's
     /// operation instead of changing the VPN connection again.
     #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for RotateVpnConnectionKey.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RotateVpnConnectionKeyRequest {
+    /// The VPN connection whose key to rotate.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation, without the key, instead of rotating it again.
+    #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
 /// The request for DeleteVpnConnection.
@@ -19778,6 +19797,135 @@ impl<'de> serde::Deserialize<'de> for ResolverPolicyAssociation {
             )
     }
 }
+impl serde::Serialize for RotateVpnConnectionKeyRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.RotateVpnConnectionKeyRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RotateVpnConnectionKeyRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RotateVpnConnectionKeyRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.RotateVpnConnectionKeyRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<RotateVpnConnectionKeyRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(RotateVpnConnectionKeyRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.RotateVpnConnectionKeyRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for Route {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -28919,7 +29067,10 @@ impl VpnConnectionClient {
     /// customer gateway of the same project, in the zone's region. Refused
     /// with `INVALID_ARGUMENT` when the customer gateway doesn't suit the
     /// type, and for remote prefixes that aren't allowed. The operation is
-    /// done once the change is recorded.
+    /// done once the change is recorded. The platform generates the
+    /// connection's preshared key, and for `vpn_connection::Type::Wireguard` the gateway side's key
+    /// pair; this response's `pre_shared_key` is the only place the
+    /// preshared key is ever shown.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpnConnection`] once the change is done.
     pub async fn create_vpn_connection(
@@ -29003,6 +29154,47 @@ impl VpnConnectionClient {
             )
             .with_body(body)
             .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.VpnConnection",
+            ),
+        )
+    }
+    /// Replaces a VPN connection's preshared key with a newly generated one
+    /// and, on a `vpn_connection::Type::Wireguard` connection, the gateway side's key pair, so its
+    /// `wireguard_public_key` changes too. The response's `pre_shared_key` is
+    /// the only place the new key is ever shown; a caller that loses it
+    /// rotates again. The previous key stops working once the operation is
+    /// done. Needs `network.vpn_connection.rotate_key` on the connection.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpnConnection`] once the change is done.
+    pub async fn rotate_vpn_connection_key(
+        &self,
+        mut request: RotateVpnConnectionKeyRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<VpnConnection>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/vpnConnections/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:rotateKey"),
+            )
+            .with_body(body)
             .idempotent();
         let operation = self.service.call(call).await?;
         Ok(
