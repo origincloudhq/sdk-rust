@@ -18,6 +18,7 @@
 // source: origincloud/network/v1beta1/security_group_rule.proto
 // source: origincloud/network/v1beta1/subnet.proto
 // source: origincloud/network/v1beta1/vpc.proto
+// source: origincloud/network/v1beta1/vpn_connection.proto
 // source: origincloud/network/v1beta1/vpn_gateway.proto
 
 /// Stateless rules for the traffic in and out of the subnets associated with
@@ -2252,6 +2253,287 @@ pub struct UpdateVpcRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteVpcRequest {
     /// The VPC to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// A site-to-site VPN tunnel between a VPN gateway and a customer gateway.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct VpnConnection {
+    /// The connection's resource name.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The full name of the VPN gateway the tunnel ends at on the VPC's side,
+    /// in the connection's zone and project.
+    #[prost(string, tag = "2")]
+    pub vpn_gateway: ::prost::alloc::string::String,
+    /// The full name of the customer gateway the tunnel ends at on your side,
+    /// of the same project, in the zone's region. While a connection names it,
+    /// the customer gateway can't be deleted.
+    #[prost(string, tag = "3")]
+    pub customer_gateway: ::prost::alloc::string::String,
+    /// The tunnel's technology.
+    #[prost(enumeration = "vpn_connection::Type", tag = "4")]
+    pub r#type: i32,
+    /// The prefixes behind the far end that the tunnel carries traffic to, 1
+    /// to 20, each in CIDR notation with no bits set past its length, such as
+    /// `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix
+    /// is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's
+    /// IPv4 range, another prefix of the list, or a prefix of another
+    /// connection of the same VPN gateway, and may not be the default route
+    /// (an all-zero address with prefix length 0).
+    #[prost(string, repeated, tag = "5")]
+    pub remote_prefixes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The IPsec algorithms of an `vpn_connection::Type::Ipsec` connection; `vpn_connection::IpsecProfile::Modern` when not set.
+    /// Refused on a `vpn_connection::Type::Wireguard` connection.
+    #[prost(enumeration = "vpn_connection::IpsecProfile", tag = "6")]
+    pub ipsec_profile: i32,
+    /// The preshared key both ends authenticate with. Always empty for now.
+    #[prost(string, tag = "7")]
+    pub pre_shared_key: ::prost::alloc::string::String,
+    /// The gateway side's WireGuard public key for this connection, as
+    /// WireGuard writes it, on a `vpn_connection::Type::Wireguard` connection. Always empty for now.
+    #[prost(string, tag = "8")]
+    pub wireguard_public_key: ::prost::alloc::string::String,
+    /// Where your device reaches the gateway on a `vpn_connection::Type::Wireguard` connection: the
+    /// VPN gateway's floating IP and this connection's own UDP port, written
+    /// `<address>:<port>`. Empty on an `vpn_connection::Type::Ipsec` connection.
+    #[prost(string, tag = "9")]
+    pub wireguard_endpoint: ::prost::alloc::string::String,
+    /// Whether the tunnel carries traffic. `vpn_connection::TunnelState::Down` until the gateway reports
+    /// otherwise.
+    #[prost(enumeration = "vpn_connection::TunnelState", tag = "10")]
+    pub tunnel_state: i32,
+    /// When the tunnel's last handshake succeeded; not set before the first.
+    #[prost(message, optional, tag = "11")]
+    pub last_handshake_time: ::core::option::Option<
+        ::origincloud_core::protobuf::Timestamp,
+    >,
+    /// When the VPN connection was created.
+    #[prost(message, optional, tag = "12")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The principal that created the VPN connection, by its full name on iam:
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// or a platform service agent's or service's name when the platform did.
+    #[prost(string, tag = "13")]
+    pub creator: ::prost::alloc::string::String,
+    /// Labels of your own, at most 50. The `origin:name` tag is the name the
+    /// console shows.
+    #[prost(btree_map = "string, string", tag = "14")]
+    pub tags: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+}
+/// Nested message and enum types in `VpnConnection`.
+pub mod vpn_connection {
+    /// The tunnel's technology.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Type {
+        /// Not set.
+        Unspecified = 0,
+        /// IKEv2 with a preshared key, route-based, its ESP packets always
+        /// encapsulated in UDP. Needs a customer gateway with an address and
+        /// without a WireGuard public key.
+        Ipsec = 1,
+        /// WireGuard, with a preshared key on top of the key pairs. Needs a
+        /// customer gateway with a WireGuard public key.
+        Wireguard = 2,
+    }
+    impl Type {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "TYPE_UNSPECIFIED",
+                Self::Ipsec => "IPSEC",
+                Self::Wireguard => "WIREGUARD",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+                "IPSEC" => Some(Self::Ipsec),
+                "WIREGUARD" => Some(Self::Wireguard),
+                _ => None,
+            }
+        }
+    }
+    /// A fixed set of IPsec algorithms the gateway offers and accepts.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum IpsecProfile {
+        /// Not set: `vpn_connection::IpsecProfile::Modern` for an IPsec connection, and the only value of a
+        /// WireGuard connection.
+        Unspecified = 0,
+        /// IKE `aes256gcm16-prfsha384-ecp384`, ESP `aes256gcm16-ecp384`.
+        Modern = 1,
+        /// IKE `aes256-sha256-modp2048`, ESP `aes256-sha256-modp2048`, for
+        /// devices that don't support `vpn_connection::IpsecProfile::Modern`.
+        Compatible = 2,
+    }
+    impl IpsecProfile {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "IPSEC_PROFILE_UNSPECIFIED",
+                Self::Modern => "MODERN",
+                Self::Compatible => "COMPATIBLE",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "IPSEC_PROFILE_UNSPECIFIED" => Some(Self::Unspecified),
+                "MODERN" => Some(Self::Modern),
+                "COMPATIBLE" => Some(Self::Compatible),
+                _ => None,
+            }
+        }
+    }
+    /// Whether the tunnel carries traffic.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum TunnelState {
+        /// Not set.
+        Unspecified = 0,
+        /// The tunnel carries no traffic: it isn't established yet, or no
+        /// handshake has succeeded recently.
+        Down = 1,
+        /// The tunnel is established.
+        Up = 2,
+    }
+    impl TunnelState {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "TUNNEL_STATE_UNSPECIFIED",
+                Self::Down => "DOWN",
+                Self::Up => "UP",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "TUNNEL_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "DOWN" => Some(Self::Down),
+                "UP" => Some(Self::Up),
+                _ => None,
+            }
+        }
+    }
+}
+/// The request for GetVpnConnection.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetVpnConnectionRequest {
+    /// The VPN connection to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListVpnConnections.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListVpnConnectionsRequest {
+    /// The zone whose VPN connections to list,
+    /// `projects/{project}/zones/{zone}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most VPN connections to return; the server clamps it, and 0 means
+    /// its default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListVpnConnections.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListVpnConnectionsResponse {
+    /// The VPN connections on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub vpn_connections: ::prost::alloc::vec::Vec<VpnConnection>,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateVpnConnection.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateVpnConnectionRequest {
+    /// The zone to create the VPN connection in, its VPN gateway's,
+    /// `projects/{project}/zones/{zone}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The connection to create: its VPN gateway, customer gateway, type and
+    /// remote prefixes, and optionally its IPsec profile and tags.
+    #[prost(message, optional, tag = "2")]
+    pub vpn_connection: ::core::option::Option<VpnConnection>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of creating a second VPN connection.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for UpdateVpnConnection.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateVpnConnectionRequest {
+    /// The VPN connection, by its name, with the fields to change.
+    #[prost(message, optional, tag = "1")]
+    pub vpn_connection: ::core::option::Option<VpnConnection>,
+    /// The fields to change: `remote_prefixes`, `ipsec_profile`, `tags`, or
+    /// `*`.
+    #[prost(message, optional, tag = "2")]
+    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of changing the VPN connection again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteVpnConnection.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteVpnConnectionRequest {
+    /// The VPN connection to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// A UUID; a repeat with the same id returns the first request's
@@ -6114,6 +6396,161 @@ impl<'de> serde::Deserialize<'de> for CreateVpcRequest {
             )
     }
 }
+impl serde::Serialize for CreateVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.vpn_connection.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.CreateVpnConnectionRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if let Some(v) = self.vpn_connection.as_ref() {
+            struct_ser.serialize_field("vpnConnection", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "vpn_connection",
+            "vpnConnection",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            VpnConnection,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "vpnConnection" | "vpn_connection" => {
+                                Ok(GeneratedField::VpnConnection)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateVpnConnectionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.CreateVpnConnectionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<CreateVpnConnectionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut vpn_connection__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::VpnConnection => {
+                            if vpn_connection__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpnConnection"),
+                                );
+                            }
+                            vpn_connection__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateVpnConnectionRequest {
+                    parent: parent__.unwrap_or_default(),
+                    vpn_connection: vpn_connection__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.CreateVpnConnectionRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for CreateVpnGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -8921,6 +9358,135 @@ impl<'de> serde::Deserialize<'de> for DeleteVpcRequest {
             )
     }
 }
+impl serde::Serialize for DeleteVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.DeleteVpnConnectionRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteVpnConnectionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.DeleteVpnConnectionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<DeleteVpnConnectionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteVpnConnectionRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.DeleteVpnConnectionRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for DeleteVpnGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -11553,6 +12119,119 @@ impl<'de> serde::Deserialize<'de> for GetVpcRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.GetVpcRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.GetVpnConnectionRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetVpnConnectionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.GetVpnConnectionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetVpnConnectionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetVpnConnectionRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.GetVpnConnectionRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -17528,6 +18207,303 @@ impl<'de> serde::Deserialize<'de> for ListVpcsResponse {
             )
     }
 }
+impl serde::Serialize for ListVpnConnectionsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListVpnConnectionsRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListVpnConnectionsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListVpnConnectionsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListVpnConnectionsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListVpnConnectionsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListVpnConnectionsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListVpnConnectionsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListVpnConnectionsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.vpn_connections.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListVpnConnectionsResponse",
+                len,
+            )?;
+        if !self.vpn_connections.is_empty() {
+            struct_ser.serialize_field("vpnConnections", &self.vpn_connections)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListVpnConnectionsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "vpn_connections",
+            "vpnConnections",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            VpnConnections,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "vpnConnections" | "vpn_connections" => {
+                                Ok(GeneratedField::VpnConnections)
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListVpnConnectionsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListVpnConnectionsResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListVpnConnectionsResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut vpn_connections__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::VpnConnections => {
+                            if vpn_connections__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpnConnections"),
+                                );
+                            }
+                            vpn_connections__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListVpnConnectionsResponse {
+                    vpn_connections: vpn_connections__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListVpnConnectionsResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for ListVpnGatewaysRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -22362,6 +23338,164 @@ impl<'de> serde::Deserialize<'de> for UpdateVpcRequest {
             )
     }
 }
+impl serde::Serialize for UpdateVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.vpn_connection.is_some() {
+            len += 1;
+        }
+        if self.update_mask.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.UpdateVpnConnectionRequest",
+                len,
+            )?;
+        if let Some(v) = self.vpn_connection.as_ref() {
+            struct_ser.serialize_field("vpnConnection", v)?;
+        }
+        if let Some(v) = self.update_mask.as_ref() {
+            struct_ser.serialize_field("updateMask", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdateVpnConnectionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "vpn_connection",
+            "vpnConnection",
+            "update_mask",
+            "updateMask",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            VpnConnection,
+            UpdateMask,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "vpnConnection" | "vpn_connection" => {
+                                Ok(GeneratedField::VpnConnection)
+                            }
+                            "updateMask" | "update_mask" => {
+                                Ok(GeneratedField::UpdateMask)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdateVpnConnectionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.UpdateVpnConnectionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<UpdateVpnConnectionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut vpn_connection__ = None;
+                let mut update_mask__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::VpnConnection => {
+                            if vpn_connection__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpnConnection"),
+                                );
+                            }
+                            vpn_connection__ = map_.next_value()?;
+                        }
+                        GeneratedField::UpdateMask => {
+                            if update_mask__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateMask"));
+                            }
+                            update_mask__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(UpdateVpnConnectionRequest {
+                    vpn_connection: vpn_connection__,
+                    update_mask: update_mask__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.UpdateVpnConnectionRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for UpdateVpnGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -22846,6 +23980,656 @@ impl<'de> serde::Deserialize<'de> for Vpc {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for VpnConnection {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.vpn_gateway.is_empty() {
+            len += 1;
+        }
+        if !self.customer_gateway.is_empty() {
+            len += 1;
+        }
+        if self.r#type != 0 {
+            len += 1;
+        }
+        if !self.remote_prefixes.is_empty() {
+            len += 1;
+        }
+        if self.ipsec_profile != 0 {
+            len += 1;
+        }
+        if !self.pre_shared_key.is_empty() {
+            len += 1;
+        }
+        if !self.wireguard_public_key.is_empty() {
+            len += 1;
+        }
+        if !self.wireguard_endpoint.is_empty() {
+            len += 1;
+        }
+        if self.tunnel_state != 0 {
+            len += 1;
+        }
+        if self.last_handshake_time.is_some() {
+            len += 1;
+        }
+        if self.create_time.is_some() {
+            len += 1;
+        }
+        if !self.creator.is_empty() {
+            len += 1;
+        }
+        if !self.tags.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.network.v1beta1.VpnConnection", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.vpn_gateway.is_empty() {
+            struct_ser.serialize_field("vpnGateway", &self.vpn_gateway)?;
+        }
+        if !self.customer_gateway.is_empty() {
+            struct_ser.serialize_field("customerGateway", &self.customer_gateway)?;
+        }
+        if self.r#type != 0 {
+            let v = vpn_connection::Type::try_from(self.r#type)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.r#type),
+                ))?;
+            struct_ser.serialize_field("type", &v)?;
+        }
+        if !self.remote_prefixes.is_empty() {
+            struct_ser.serialize_field("remotePrefixes", &self.remote_prefixes)?;
+        }
+        if self.ipsec_profile != 0 {
+            let v = vpn_connection::IpsecProfile::try_from(self.ipsec_profile)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.ipsec_profile),
+                ))?;
+            struct_ser.serialize_field("ipsecProfile", &v)?;
+        }
+        if !self.pre_shared_key.is_empty() {
+            struct_ser.serialize_field("preSharedKey", &self.pre_shared_key)?;
+        }
+        if !self.wireguard_public_key.is_empty() {
+            struct_ser
+                .serialize_field("wireguardPublicKey", &self.wireguard_public_key)?;
+        }
+        if !self.wireguard_endpoint.is_empty() {
+            struct_ser.serialize_field("wireguardEndpoint", &self.wireguard_endpoint)?;
+        }
+        if self.tunnel_state != 0 {
+            let v = vpn_connection::TunnelState::try_from(self.tunnel_state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.tunnel_state),
+                ))?;
+            struct_ser.serialize_field("tunnelState", &v)?;
+        }
+        if let Some(v) = self.last_handshake_time.as_ref() {
+            struct_ser.serialize_field("lastHandshakeTime", v)?;
+        }
+        if let Some(v) = self.create_time.as_ref() {
+            struct_ser.serialize_field("createTime", v)?;
+        }
+        if !self.creator.is_empty() {
+            struct_ser.serialize_field("creator", &self.creator)?;
+        }
+        if !self.tags.is_empty() {
+            struct_ser.serialize_field("tags", &self.tags)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for VpnConnection {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "vpn_gateway",
+            "vpnGateway",
+            "customer_gateway",
+            "customerGateway",
+            "type",
+            "remote_prefixes",
+            "remotePrefixes",
+            "ipsec_profile",
+            "ipsecProfile",
+            "pre_shared_key",
+            "preSharedKey",
+            "wireguard_public_key",
+            "wireguardPublicKey",
+            "wireguard_endpoint",
+            "wireguardEndpoint",
+            "tunnel_state",
+            "tunnelState",
+            "last_handshake_time",
+            "lastHandshakeTime",
+            "create_time",
+            "createTime",
+            "creator",
+            "tags",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            VpnGateway,
+            CustomerGateway,
+            Type,
+            RemotePrefixes,
+            IpsecProfile,
+            PreSharedKey,
+            WireguardPublicKey,
+            WireguardEndpoint,
+            TunnelState,
+            LastHandshakeTime,
+            CreateTime,
+            Creator,
+            Tags,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "vpnGateway" | "vpn_gateway" => {
+                                Ok(GeneratedField::VpnGateway)
+                            }
+                            "customerGateway" | "customer_gateway" => {
+                                Ok(GeneratedField::CustomerGateway)
+                            }
+                            "type" => Ok(GeneratedField::Type),
+                            "remotePrefixes" | "remote_prefixes" => {
+                                Ok(GeneratedField::RemotePrefixes)
+                            }
+                            "ipsecProfile" | "ipsec_profile" => {
+                                Ok(GeneratedField::IpsecProfile)
+                            }
+                            "preSharedKey" | "pre_shared_key" => {
+                                Ok(GeneratedField::PreSharedKey)
+                            }
+                            "wireguardPublicKey" | "wireguard_public_key" => {
+                                Ok(GeneratedField::WireguardPublicKey)
+                            }
+                            "wireguardEndpoint" | "wireguard_endpoint" => {
+                                Ok(GeneratedField::WireguardEndpoint)
+                            }
+                            "tunnelState" | "tunnel_state" => {
+                                Ok(GeneratedField::TunnelState)
+                            }
+                            "lastHandshakeTime" | "last_handshake_time" => {
+                                Ok(GeneratedField::LastHandshakeTime)
+                            }
+                            "createTime" | "create_time" => {
+                                Ok(GeneratedField::CreateTime)
+                            }
+                            "creator" => Ok(GeneratedField::Creator),
+                            "tags" => Ok(GeneratedField::Tags),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = VpnConnection;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.network.v1beta1.VpnConnection")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<VpnConnection, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut vpn_gateway__ = None;
+                let mut customer_gateway__ = None;
+                let mut r#type__ = None;
+                let mut remote_prefixes__ = None;
+                let mut ipsec_profile__ = None;
+                let mut pre_shared_key__ = None;
+                let mut wireguard_public_key__ = None;
+                let mut wireguard_endpoint__ = None;
+                let mut tunnel_state__ = None;
+                let mut last_handshake_time__ = None;
+                let mut create_time__ = None;
+                let mut creator__ = None;
+                let mut tags__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::VpnGateway => {
+                            if vpn_gateway__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("vpnGateway"));
+                            }
+                            vpn_gateway__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CustomerGateway => {
+                            if customer_gateway__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("customerGateway"),
+                                );
+                            }
+                            customer_gateway__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Type => {
+                            if r#type__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("type"));
+                            }
+                            r#type__ = Some(
+                                map_.next_value::<vpn_connection::Type>()? as i32,
+                            );
+                        }
+                        GeneratedField::RemotePrefixes => {
+                            if remote_prefixes__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("remotePrefixes"),
+                                );
+                            }
+                            remote_prefixes__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::IpsecProfile => {
+                            if ipsec_profile__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("ipsecProfile"),
+                                );
+                            }
+                            ipsec_profile__ = Some(
+                                map_.next_value::<vpn_connection::IpsecProfile>()? as i32,
+                            );
+                        }
+                        GeneratedField::PreSharedKey => {
+                            if pre_shared_key__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("preSharedKey"),
+                                );
+                            }
+                            pre_shared_key__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WireguardPublicKey => {
+                            if wireguard_public_key__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("wireguardPublicKey"),
+                                );
+                            }
+                            wireguard_public_key__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WireguardEndpoint => {
+                            if wireguard_endpoint__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("wireguardEndpoint"),
+                                );
+                            }
+                            wireguard_endpoint__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TunnelState => {
+                            if tunnel_state__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("tunnelState"),
+                                );
+                            }
+                            tunnel_state__ = Some(
+                                map_.next_value::<vpn_connection::TunnelState>()? as i32,
+                            );
+                        }
+                        GeneratedField::LastHandshakeTime => {
+                            if last_handshake_time__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("lastHandshakeTime"),
+                                );
+                            }
+                            last_handshake_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::CreateTime => {
+                            if create_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createTime"));
+                            }
+                            create_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::Creator => {
+                            if creator__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("creator"));
+                            }
+                            creator__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Tags => {
+                            if tags__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tags"));
+                            }
+                            tags__ = Some(
+                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(VpnConnection {
+                    name: name__.unwrap_or_default(),
+                    vpn_gateway: vpn_gateway__.unwrap_or_default(),
+                    customer_gateway: customer_gateway__.unwrap_or_default(),
+                    r#type: r#type__.unwrap_or_default(),
+                    remote_prefixes: remote_prefixes__.unwrap_or_default(),
+                    ipsec_profile: ipsec_profile__.unwrap_or_default(),
+                    pre_shared_key: pre_shared_key__.unwrap_or_default(),
+                    wireguard_public_key: wireguard_public_key__.unwrap_or_default(),
+                    wireguard_endpoint: wireguard_endpoint__.unwrap_or_default(),
+                    tunnel_state: tunnel_state__.unwrap_or_default(),
+                    last_handshake_time: last_handshake_time__,
+                    create_time: create_time__,
+                    creator: creator__.unwrap_or_default(),
+                    tags: tags__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.VpnConnection",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for vpn_connection::IpsecProfile {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "IPSEC_PROFILE_UNSPECIFIED",
+            Self::Modern => "MODERN",
+            Self::Compatible => "COMPATIBLE",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for vpn_connection::IpsecProfile {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["IPSEC_PROFILE_UNSPECIFIED", "MODERN", "COMPATIBLE"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = vpn_connection::IpsecProfile;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::IpsecProfile::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::IpsecProfile::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "IPSEC_PROFILE_UNSPECIFIED" => {
+                        Ok(vpn_connection::IpsecProfile::Unspecified)
+                    }
+                    "MODERN" => Ok(vpn_connection::IpsecProfile::Modern),
+                    "COMPATIBLE" => Ok(vpn_connection::IpsecProfile::Compatible),
+                    _ => Ok(vpn_connection::IpsecProfile::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for vpn_connection::TunnelState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "TUNNEL_STATE_UNSPECIFIED",
+            Self::Down => "DOWN",
+            Self::Up => "UP",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for vpn_connection::TunnelState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["TUNNEL_STATE_UNSPECIFIED", "DOWN", "UP"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = vpn_connection::TunnelState;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::TunnelState::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::TunnelState::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "TUNNEL_STATE_UNSPECIFIED" => {
+                        Ok(vpn_connection::TunnelState::Unspecified)
+                    }
+                    "DOWN" => Ok(vpn_connection::TunnelState::Down),
+                    "UP" => Ok(vpn_connection::TunnelState::Up),
+                    _ => Ok(vpn_connection::TunnelState::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for vpn_connection::Type {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "TYPE_UNSPECIFIED",
+            Self::Ipsec => "IPSEC",
+            Self::Wireguard => "WIREGUARD",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for vpn_connection::Type {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["TYPE_UNSPECIFIED", "IPSEC", "WIREGUARD"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = vpn_connection::Type;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::Type::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(vpn_connection::Type::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "TYPE_UNSPECIFIED" => Ok(vpn_connection::Type::Unspecified),
+                    "IPSEC" => Ok(vpn_connection::Type::Ipsec),
+                    "WIREGUARD" => Ok(vpn_connection::Type::Wireguard),
+                    _ => Ok(vpn_connection::Type::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for VpnGateway {
@@ -27027,6 +28811,227 @@ impl VpcClient {
             "name",
             &n0,
             "projects/*/regions/*/vpcs/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
+        )
+    }
+}
+/// Calls `VpnConnectionService`.
+///
+/// VPN connections: a site-to-site VPN tunnel between a VPN gateway, a VPC's
+/// end, and a customer gateway, the far end in your own network. A
+/// connection carries traffic between the VPC and the prefixes it names
+/// behind the far end.
+#[derive(Clone, Debug)]
+pub struct VpnConnectionClient {
+    service: ::origincloud_core::Service,
+}
+impl VpnConnectionClient {
+    /// Returns a client of `VpnConnectionService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("network", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a VPN connection.
+    pub async fn get_vpn_connection(
+        &self,
+        mut request: GetVpnConnectionRequest,
+    ) -> ::core::result::Result<VpnConnection, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/vpnConnections/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists the VPN connections in a zone, oldest first.
+    pub async fn list_vpn_connections(
+        &self,
+        mut request: ListVpnConnectionsRequest,
+    ) -> ::core::result::Result<ListVpnConnectionsResponse, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/zones/*")?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/vpnConnections"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_vpn_connections`](Self::list_vpn_connections) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_vpn_connections(
+        &self,
+        request: ListVpnConnectionsRequest,
+    ) -> ::origincloud_core::Pages<VpnConnection> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListVpnConnectionsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_vpn_connections(request).await?;
+                    Ok((page.vpn_connections, page.next_page_token))
+                }
+            },
+            |request: &mut ListVpnConnectionsRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
+    }
+    /// Creates a VPN connection between a VPN gateway of the zone and a
+    /// customer gateway of the same project, in the zone's region. Refused
+    /// with `INVALID_ARGUMENT` when the customer gateway doesn't suit the
+    /// type, and for remote prefixes that aren't allowed. The operation is
+    /// done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpnConnection`] once the change is done.
+    pub async fn create_vpn_connection(
+        &self,
+        mut request: CreateVpnConnectionRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<VpnConnection>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/zones/*")?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request
+                .vpn_connection
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(&request, &["parent", "vpnConnection"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/vpnConnections"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.VpnConnection",
+            ),
+        )
+    }
+    /// Changes a VPN connection's remote prefixes, IPsec profile and tags.
+    /// The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpnConnection`] once the change is done.
+    pub async fn update_vpn_connection(
+        &self,
+        mut request: UpdateVpnConnectionRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<VpnConnection>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self
+            .service
+            .relative_name(
+                "vpnConnection.name",
+                request.vpn_connection.as_ref().map_or("", |m| m.name.as_str()),
+                &["network"],
+            )?;
+        let p0 = ::origincloud_core::path_value(
+            "vpnConnection.name",
+            &n0,
+            "projects/*/zones/*/vpnConnections/*",
+        )?;
+        if let Some(m) = request.vpn_connection.as_mut() {
+            m.name = n0;
+        }
+        let body = ::origincloud_core::json_body(
+            request
+                .vpn_connection
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["vpnConnection.name", "vpnConnection"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::PATCH,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.VpnConnection",
+            ),
+        )
+    }
+    /// Deletes a VPN connection. Routes to its VPN gateway stay. The operation
+    /// is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_vpn_connection(
+        &self,
+        mut request: DeleteVpnConnectionRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/vpnConnections/*",
         )?;
         request.name = n0;
         let query = ::origincloud_core::query(&request, &["name"])?;
