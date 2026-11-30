@@ -1312,20 +1312,24 @@ pub struct DeleteResolverPolicyAssociationRequest {
     pub request_id: ::prost::alloc::string::String,
 }
 /// A route: traffic to `destination` leaves through one gateway. Set exactly
-/// one of `internet_gateway` and `nat_gateway`: they are the oneof `target`.
+/// one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the
+/// oneof `target`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Route {
     /// The route's resource name.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
-    /// The destination: the IPv4 default route, written with an all-zero
-    /// address and prefix length 0, or the IPv6 one, `::/0`. A route table
-    /// decides only where traffic to the internet goes.
+    /// The destination, a CIDR block. Which ones a route takes depends on its
+    /// target: to an internet gateway, the IPv4 default route, written with an
+    /// all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT
+    /// gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block
+    /// but the default that doesn't overlap the VPC's own IPv4 range. Any other
+    /// is refused with `INVALID_ARGUMENT`.
     #[prost(string, tag = "2")]
     pub destination: ::prost::alloc::string::String,
     /// Where the traffic leaves: exactly one of these. None, or more than one,
     /// is refused with `INVALID_ARGUMENT`.
-    #[prost(oneof = "route::Target", tags = "3, 4")]
+    #[prost(oneof = "route::Target", tags = "3, 4, 5")]
     pub target: ::core::option::Option<route::Target>,
 }
 /// Nested message and enum types in `Route`.
@@ -1344,6 +1348,14 @@ pub mod route {
         /// another zone is refused with `INVALID_ARGUMENT`.
         #[prost(string, tag = "4")]
         NatGateway(::prost::alloc::string::String),
+        /// The full name of the VPN gateway of the table's VPC to send the
+        /// traffic to, for an IPv4 block that isn't the default and doesn't
+        /// overlap the VPC's own IPv4 range: the network behind the gateway's
+        /// tunnels. IPv6 destinations aren't taken yet. Named in the gateway's
+        /// own zone; a name with another zone is refused with
+        /// `INVALID_ARGUMENT`.
+        #[prost(string, tag = "5")]
+        VpnGateway(::prost::alloc::string::String),
     }
 }
 /// The request for GetRoute.
@@ -18823,6 +18835,9 @@ impl serde::Serialize for Route {
                 route::Target::NatGateway(v) => {
                     struct_ser.serialize_field("natGateway", v)?;
                 }
+                route::Target::VpnGateway(v) => {
+                    struct_ser.serialize_field("vpnGateway", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -18841,6 +18856,8 @@ impl<'de> serde::Deserialize<'de> for Route {
             "internetGateway",
             "nat_gateway",
             "natGateway",
+            "vpn_gateway",
+            "vpnGateway",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -18848,6 +18865,7 @@ impl<'de> serde::Deserialize<'de> for Route {
             Destination,
             InternetGateway,
             NatGateway,
+            VpnGateway,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -18882,6 +18900,9 @@ impl<'de> serde::Deserialize<'de> for Route {
                             }
                             "natGateway" | "nat_gateway" => {
                                 Ok(GeneratedField::NatGateway)
+                            }
+                            "vpnGateway" | "vpn_gateway" => {
+                                Ok(GeneratedField::VpnGateway)
                             }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -18939,6 +18960,14 @@ impl<'de> serde::Deserialize<'de> for Route {
                             target__ = map_
                                 .next_value::<::std::option::Option<_>>()?
                                 .map(route::Target::NatGateway);
+                        }
+                        GeneratedField::VpnGateway => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("vpnGateway"));
+                            }
+                            target__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(route::Target::VpnGateway);
                         }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
