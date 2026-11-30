@@ -597,6 +597,18 @@ pub struct LaunchTemplateData {
     /// when left unspecified.
     #[prost(enumeration = "ShutdownBehavior", tag = "11")]
     pub shutdown_behavior: i32,
+    /// Data cloud-init reads at the instance's first boot, served to it as its
+    /// NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64
+    /// in JSON. Any format cloud-init accepts: a `#cloud-config` document, a
+    /// script starting with `#!`, a MIME multipart archive, or any of them
+    /// gzip-compressed; nothing but the size is checked. cloud-init merges it
+    /// over the platform's own configuration, which creates `login_user` with
+    /// the key pair, so a `users` list of its own replaces that user. Anyone
+    /// on the instance can read it, so it is no place for a secret. It is
+    /// kept with the instance and the template version, and no response
+    /// returns it. Left empty, the instance gets none.
+    #[prost(bytes = "vec", tag = "12")]
+    pub user_data: ::prost::alloc::vec::Vec<u8>,
 }
 /// A disk on the machine an instance runs on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -7688,6 +7700,9 @@ impl serde::Serialize for LaunchTemplateData {
         if self.shutdown_behavior != 0 {
             len += 1;
         }
+        if !self.user_data.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.LaunchTemplateData", len)?;
         if !self.instance_type.is_empty() {
@@ -7727,6 +7742,15 @@ impl serde::Serialize for LaunchTemplateData {
                 ))?;
             struct_ser.serialize_field("shutdownBehavior", &v)?;
         }
+        if !self.user_data.is_empty() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "userData",
+                    pbjson::private::base64::encode(&self.user_data).as_str(),
+                )?;
+        }
         struct_ser.end()
     }
 }
@@ -7757,6 +7781,8 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             "localDisks",
             "shutdown_behavior",
             "shutdownBehavior",
+            "user_data",
+            "userData",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -7771,6 +7797,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             NetworkInterfaces,
             LocalDisks,
             ShutdownBehavior,
+            UserData,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -7823,6 +7850,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                             "shutdownBehavior" | "shutdown_behavior" => {
                                 Ok(GeneratedField::ShutdownBehavior)
                             }
+                            "userData" | "user_data" => Ok(GeneratedField::UserData),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7858,6 +7886,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                 let mut network_interfaces__ = None;
                 let mut local_disks__ = None;
                 let mut shutdown_behavior__ = None;
+                let mut user_data__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::InstanceType => {
@@ -7940,6 +7969,16 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                                 map_.next_value::<ShutdownBehavior>()? as i32,
                             );
                         }
+                        GeneratedField::UserData => {
+                            if user_data__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("userData"));
+                            }
+                            user_data__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::BytesDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7957,6 +7996,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                     network_interfaces: network_interfaces__.unwrap_or_default(),
                     local_disks: local_disks__.unwrap_or_default(),
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
+                    user_data: user_data__.unwrap_or_default(),
                 })
             }
         }
