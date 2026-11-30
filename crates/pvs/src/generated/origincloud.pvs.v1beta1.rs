@@ -412,6 +412,11 @@ pub struct Volume {
     /// encrypted.
     #[prost(message, optional, tag = "17")]
     pub encryption: ::core::option::Option<Encryption>,
+    /// For a volume made by ImportVolume, the SHA-256 of its source file as
+    /// it was served, before any conversion: 64 lowercase hex digits. Empty
+    /// for a volume that wasn't imported, and while its import is under way.
+    #[prost(string, tag = "18")]
+    pub source_sha256: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Volume`.
 pub mod volume {
@@ -643,6 +648,14 @@ pub struct ImportVolumeRequest {
     /// HTTPS: it must be reachable from the platform.
     #[prost(string, tag = "3")]
     pub source_url: ::prost::alloc::string::String,
+    /// The SHA-256 the file at `source_url` must have, as it is served and
+    /// before any conversion: 64 lowercase hex digits, as in a vendor's
+    /// `SHA256SUMS`. A file with another digest fails the import, with both
+    /// digests in the operation's error, and leaves no usable volume. Empty
+    /// to take the file as served; the volume's `source_sha256` shows its
+    /// digest either way.
+    #[prost(string, tag = "5")]
+    pub source_sha256: ::prost::alloc::string::String,
     /// A UUID; a repeat with the same id returns the first request's
     /// operation instead of importing twice.
     #[prost(string, tag = "4")]
@@ -1744,6 +1757,9 @@ impl serde::Serialize for ImportVolumeRequest {
         if !self.source_url.is_empty() {
             len += 1;
         }
+        if !self.source_sha256.is_empty() {
+            len += 1;
+        }
         if !self.request_id.is_empty() {
             len += 1;
         }
@@ -1757,6 +1773,9 @@ impl serde::Serialize for ImportVolumeRequest {
         }
         if !self.source_url.is_empty() {
             struct_ser.serialize_field("sourceUrl", &self.source_url)?;
+        }
+        if !self.source_sha256.is_empty() {
+            struct_ser.serialize_field("sourceSha256", &self.source_sha256)?;
         }
         if !self.request_id.is_empty() {
             struct_ser.serialize_field("requestId", &self.request_id)?;
@@ -1775,6 +1794,8 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
             "volume",
             "source_url",
             "sourceUrl",
+            "source_sha256",
+            "sourceSha256",
             "request_id",
             "requestId",
         ];
@@ -1783,6 +1804,7 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
             Parent,
             Volume,
             SourceUrl,
+            SourceSha256,
             RequestId,
             __SkipField__,
         }
@@ -1814,6 +1836,9 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
                             "parent" => Ok(GeneratedField::Parent),
                             "volume" => Ok(GeneratedField::Volume),
                             "sourceUrl" | "source_url" => Ok(GeneratedField::SourceUrl),
+                            "sourceSha256" | "source_sha256" => {
+                                Ok(GeneratedField::SourceSha256)
+                            }
                             "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -1841,6 +1866,7 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
                 let mut parent__ = None;
                 let mut volume__ = None;
                 let mut source_url__ = None;
+                let mut source_sha256__ = None;
                 let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
@@ -1862,6 +1888,14 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
                             }
                             source_url__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::SourceSha256 => {
+                            if source_sha256__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("sourceSha256"),
+                                );
+                            }
+                            source_sha256__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::RequestId => {
                             if request_id__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("requestId"));
@@ -1877,6 +1911,7 @@ impl<'de> serde::Deserialize<'de> for ImportVolumeRequest {
                     parent: parent__.unwrap_or_default(),
                     volume: volume__,
                     source_url: source_url__.unwrap_or_default(),
+                    source_sha256: source_sha256__.unwrap_or_default(),
                     request_id: request_id__.unwrap_or_default(),
                 })
             }
@@ -4030,6 +4065,9 @@ impl serde::Serialize for Volume {
         if self.encryption.is_some() {
             len += 1;
         }
+        if !self.source_sha256.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.pvs.v1beta1.Volume", len)?;
         if !self.name.is_empty() {
@@ -4088,6 +4126,9 @@ impl serde::Serialize for Volume {
         if let Some(v) = self.encryption.as_ref() {
             struct_ser.serialize_field("encryption", v)?;
         }
+        if !self.source_sha256.is_empty() {
+            struct_ser.serialize_field("sourceSha256", &self.source_sha256)?;
+        }
         struct_ser.end()
     }
 }
@@ -4123,6 +4164,8 @@ impl<'de> serde::Deserialize<'de> for Volume {
             "creator",
             "tags",
             "encryption",
+            "source_sha256",
+            "sourceSha256",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -4142,6 +4185,7 @@ impl<'de> serde::Deserialize<'de> for Volume {
             Creator,
             Tags,
             Encryption,
+            SourceSha256,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -4201,6 +4245,9 @@ impl<'de> serde::Deserialize<'de> for Volume {
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
                             "encryption" => Ok(GeneratedField::Encryption),
+                            "sourceSha256" | "source_sha256" => {
+                                Ok(GeneratedField::SourceSha256)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -4237,6 +4284,7 @@ impl<'de> serde::Deserialize<'de> for Volume {
                 let mut creator__ = None;
                 let mut tags__ = None;
                 let mut encryption__ = None;
+                let mut source_sha256__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -4371,6 +4419,14 @@ impl<'de> serde::Deserialize<'de> for Volume {
                             }
                             encryption__ = map_.next_value()?;
                         }
+                        GeneratedField::SourceSha256 => {
+                            if source_sha256__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("sourceSha256"),
+                                );
+                            }
+                            source_sha256__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -4393,6 +4449,7 @@ impl<'de> serde::Deserialize<'de> for Volume {
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
                     encryption: encryption__,
+                    source_sha256: source_sha256__.unwrap_or_default(),
                 })
             }
         }

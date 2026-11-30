@@ -81,6 +81,7 @@ async fn each_binding_is_sent_as_its_http_rule_says() {
             }),
             source_url: "https://example.com/disk.img".to_owned(),
             request_id: "given".to_owned(),
+            ..Default::default()
         })
         .await
         .unwrap();

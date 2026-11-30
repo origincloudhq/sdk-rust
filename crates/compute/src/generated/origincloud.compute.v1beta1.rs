@@ -258,6 +258,13 @@ pub mod image {
         Unspecified = 0,
         /// Instances can be launched from it.
         Available = 1,
+        /// A newer build replaced it in its family. A launch by its name still
+        /// works; its family no longer resolves to it. A public image only.
+        Deprecated = 2,
+        /// Its retention after deprecation has passed: a new launch from it is
+        /// refused with `FAILED_PRECONDITION`. Instances already launched from it
+        /// run, stop and start as before. A public image only.
+        Obsolete = 3,
     }
     impl State {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -268,6 +275,8 @@ pub mod image {
             match self {
                 Self::Unspecified => "STATE_UNSPECIFIED",
                 Self::Available => "AVAILABLE",
+                Self::Deprecated => "DEPRECATED",
+                Self::Obsolete => "OBSOLETE",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -275,6 +284,8 @@ pub mod image {
             match value {
                 "STATE_UNSPECIFIED" => Some(Self::Unspecified),
                 "AVAILABLE" => Some(Self::Available),
+                "DEPRECATED" => Some(Self::Deprecated),
+                "OBSOLETE" => Some(Self::Obsolete),
                 _ => None,
             }
         }
@@ -1413,6 +1424,24 @@ pub struct PublicImage {
     /// Whether `image_family` launches this image now.
     #[prost(bool, tag = "11")]
     pub family_current: bool,
+    /// When a newer build of its family replaced it, and `state` became
+    /// `image::State::Deprecated`; unset while it hasn't been replaced.
+    #[prost(message, optional, tag = "12")]
+    pub deprecate_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When `state` becomes `image::State::Obsolete` and new launches from it are refused:
+    /// its deprecation plus the platform's retention period. Unset while it
+    /// hasn't been replaced.
+    #[prost(message, optional, tag = "13")]
+    pub obsolete_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The URL the image's disk file was downloaded from when the image was
+    /// made. Empty for an image that doesn't record one.
+    #[prost(string, tag = "14")]
+    pub source_uri: ::prost::alloc::string::String,
+    /// The SHA-256 of the file at `source_uri` as it was downloaded, before
+    /// any conversion: 64 lowercase hex digits, comparable with the vendor's
+    /// `SHA256SUMS`. Set with `source_uri`, and empty without it.
+    #[prost(string, tag = "15")]
+    pub source_sha256: ::prost::alloc::string::String,
 }
 /// A disk of a public image.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -5120,6 +5149,8 @@ impl serde::Serialize for image::State {
         let variant = match self {
             Self::Unspecified => "STATE_UNSPECIFIED",
             Self::Available => "AVAILABLE",
+            Self::Deprecated => "DEPRECATED",
+            Self::Obsolete => "OBSOLETE",
         };
         serializer.serialize_str(variant)
     }
@@ -5130,7 +5161,12 @@ impl<'de> serde::Deserialize<'de> for image::State {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["STATE_UNSPECIFIED", "AVAILABLE"];
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "AVAILABLE",
+            "DEPRECATED",
+            "OBSOLETE",
+        ];
         struct GeneratedVisitor;
         impl serde::de::Visitor<'_> for GeneratedVisitor {
             type Value = image::State;
@@ -5179,6 +5215,8 @@ impl<'de> serde::Deserialize<'de> for image::State {
                 match value {
                     "STATE_UNSPECIFIED" => Ok(image::State::Unspecified),
                     "AVAILABLE" => Ok(image::State::Available),
+                    "DEPRECATED" => Ok(image::State::Deprecated),
+                    "OBSOLETE" => Ok(image::State::Obsolete),
                     _ => Ok(image::State::default()),
                 }
             }
@@ -10821,6 +10859,18 @@ impl serde::Serialize for PublicImage {
         if self.family_current {
             len += 1;
         }
+        if self.deprecate_time.is_some() {
+            len += 1;
+        }
+        if self.obsolete_time.is_some() {
+            len += 1;
+        }
+        if !self.source_uri.is_empty() {
+            len += 1;
+        }
+        if !self.source_sha256.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.PublicImage", len)?;
         if !self.name.is_empty() {
@@ -10865,6 +10915,18 @@ impl serde::Serialize for PublicImage {
         if self.family_current {
             struct_ser.serialize_field("familyCurrent", &self.family_current)?;
         }
+        if let Some(v) = self.deprecate_time.as_ref() {
+            struct_ser.serialize_field("deprecateTime", v)?;
+        }
+        if let Some(v) = self.obsolete_time.as_ref() {
+            struct_ser.serialize_field("obsoleteTime", v)?;
+        }
+        if !self.source_uri.is_empty() {
+            struct_ser.serialize_field("sourceUri", &self.source_uri)?;
+        }
+        if !self.source_sha256.is_empty() {
+            struct_ser.serialize_field("sourceSha256", &self.source_sha256)?;
+        }
         struct_ser.end()
     }
 }
@@ -10890,6 +10952,14 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
             "imageFamily",
             "family_current",
             "familyCurrent",
+            "deprecate_time",
+            "deprecateTime",
+            "obsolete_time",
+            "obsoleteTime",
+            "source_uri",
+            "sourceUri",
+            "source_sha256",
+            "sourceSha256",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -10903,6 +10973,10 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
             State,
             ImageFamily,
             FamilyCurrent,
+            DeprecateTime,
+            ObsoleteTime,
+            SourceUri,
+            SourceSha256,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -10950,6 +11024,16 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                             "familyCurrent" | "family_current" => {
                                 Ok(GeneratedField::FamilyCurrent)
                             }
+                            "deprecateTime" | "deprecate_time" => {
+                                Ok(GeneratedField::DeprecateTime)
+                            }
+                            "obsoleteTime" | "obsolete_time" => {
+                                Ok(GeneratedField::ObsoleteTime)
+                            }
+                            "sourceUri" | "source_uri" => Ok(GeneratedField::SourceUri),
+                            "sourceSha256" | "source_sha256" => {
+                                Ok(GeneratedField::SourceSha256)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -10983,6 +11067,10 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                 let mut state__ = None;
                 let mut image_family__ = None;
                 let mut family_current__ = None;
+                let mut deprecate_time__ = None;
+                let mut obsolete_time__ = None;
+                let mut source_uri__ = None;
+                let mut source_sha256__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -11061,6 +11149,36 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                             }
                             family_current__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::DeprecateTime => {
+                            if deprecate_time__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("deprecateTime"),
+                                );
+                            }
+                            deprecate_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::ObsoleteTime => {
+                            if obsolete_time__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("obsoleteTime"),
+                                );
+                            }
+                            obsolete_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::SourceUri => {
+                            if source_uri__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sourceUri"));
+                            }
+                            source_uri__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SourceSha256 => {
+                            if source_sha256__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("sourceSha256"),
+                                );
+                            }
+                            source_sha256__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -11077,6 +11195,10 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                     state: state__.unwrap_or_default(),
                     image_family: image_family__.unwrap_or_default(),
                     family_current: family_current__.unwrap_or_default(),
+                    deprecate_time: deprecate_time__,
+                    obsolete_time: obsolete_time__,
+                    source_uri: source_uri__.unwrap_or_default(),
+                    source_sha256: source_sha256__.unwrap_or_default(),
                 })
             }
         }
