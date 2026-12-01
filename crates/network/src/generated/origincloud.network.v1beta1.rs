@@ -433,7 +433,7 @@ pub struct DeleteAclRuleRequest {
     pub request_id: ::prost::alloc::string::String,
 }
 /// The far end of a site-to-site VPN tunnel. A different device, or the same
-/// device with a new address or key, is a new customer gateway.
+/// device with a new address, key or port, is a new customer gateway.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CustomerGateway {
     /// The customer gateway's resource name.
@@ -470,6 +470,15 @@ pub struct CustomerGateway {
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
+    /// The UDP port the device's WireGuard listens on, 1 to 65535: its
+    /// `ListenPort`. Only with `wireguard_public_key` and `ip_address`; none
+    /// of them can be added later. With it, the VPN gateway starts the tunnel
+    /// too, also after it moves to another host. Without it, only the device
+    /// starts it: after a move, the tunnel is down until the device's
+    /// next handshake, about 15 seconds after it sends traffic that gets no
+    /// answer, otherwise up to about 2 minutes. 0 or unset: not set.
+    #[prost(int32, tag = "8")]
+    pub wireguard_port: i32,
 }
 /// The request for GetCustomerGateway.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -511,7 +520,7 @@ pub struct CreateCustomerGatewayRequest {
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The customer gateway to create: its address, its WireGuard public key
-    /// or both, and optionally its display name and tags.
+    /// or both, and optionally its WireGuard port, display name and tags.
     #[prost(message, optional, tag = "2")]
     pub customer_gateway: ::core::option::Option<CustomerGateway>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -6754,6 +6763,9 @@ impl serde::Serialize for CustomerGateway {
         if !self.tags.is_empty() {
             len += 1;
         }
+        if self.wireguard_port != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.network.v1beta1.CustomerGateway", len)?;
         if !self.name.is_empty() {
@@ -6778,6 +6790,9 @@ impl serde::Serialize for CustomerGateway {
         if !self.tags.is_empty() {
             struct_ser.serialize_field("tags", &self.tags)?;
         }
+        if self.wireguard_port != 0 {
+            struct_ser.serialize_field("wireguardPort", &self.wireguard_port)?;
+        }
         struct_ser.end()
     }
 }
@@ -6799,6 +6814,8 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
             "createTime",
             "creator",
             "tags",
+            "wireguard_port",
+            "wireguardPort",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -6809,6 +6826,7 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
             CreateTime,
             Creator,
             Tags,
+            WireguardPort,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6849,6 +6867,9 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
                             }
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
+                            "wireguardPort" | "wireguard_port" => {
+                                Ok(GeneratedField::WireguardPort)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -6879,6 +6900,7 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut tags__ = None;
+                let mut wireguard_port__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -6929,6 +6951,18 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
                                 map_.next_value::<std::collections::BTreeMap<_, _>>()?,
                             );
                         }
+                        GeneratedField::WireguardPort => {
+                            if wireguard_port__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("wireguardPort"),
+                                );
+                            }
+                            wireguard_port__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -6942,6 +6976,7 @@ impl<'de> serde::Deserialize<'de> for CustomerGateway {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
+                    wireguard_port: wireguard_port__.unwrap_or_default(),
                 })
             }
         }
@@ -25739,8 +25774,9 @@ impl CustomerGatewayClient {
     }
     /// Creates a customer gateway with a public IPv4 address, a WireGuard
     /// public key, or both. Refused with `INVALID_ARGUMENT` for an address in
-    /// a private, shared, reserved or platform range, and for a key that isn't
-    /// a WireGuard public key. The operation is done once the change is
+    /// a private, shared, reserved or platform range, for a key that isn't
+    /// a WireGuard public key, and for a WireGuard port outside 1 to 65535 or
+    /// without a key and an address. The operation is done once the change is
     /// recorded.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`CustomerGateway`] once the change is done.
