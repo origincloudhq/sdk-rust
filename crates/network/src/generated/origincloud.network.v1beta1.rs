@@ -2292,7 +2292,7 @@ pub struct VpnConnection {
     /// `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix
     /// is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's
     /// IPv4 range, another prefix of the list, or a prefix of another
-    /// connection of the same VPN gateway, and may not be the default route
+    /// connection of any VPN gateway of the VPC, and may not be the default route
     /// (an all-zero address with prefix length 0) or either half of it (the
     /// lower or the upper half of the IPv4 space, prefix length 1), which the
     /// VPC's internet routing holds.
@@ -2317,8 +2317,9 @@ pub struct VpnConnection {
     #[prost(string, tag = "8")]
     pub wireguard_public_key: ::prost::alloc::string::String,
     /// Where your device reaches the gateway on a `vpn_connection::Type::Wireguard` connection: the
-    /// VPN gateway's floating IP and this connection's own UDP port, written
-    /// `<address>:<port>`. Empty on an `vpn_connection::Type::Ipsec` connection.
+    /// connection's floating IP and UDP port 51820, written `<address>:<port>`.
+    /// Empty on an `vpn_connection::Type::Ipsec` connection, whose IKE runs on the floating IP's
+    /// ports 500 and 4500.
     #[prost(string, tag = "9")]
     pub wireguard_endpoint: ::prost::alloc::string::String,
     /// Whether the tunnel carries traffic. `vpn_connection::TunnelState::Down` until the gateway reports
@@ -2346,6 +2347,13 @@ pub struct VpnConnection {
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
+    /// The full name of the floating IP the tunnel ends on, the connection's
+    /// public address, of the same project and in the VPN gateway's zone.
+    /// While the connection holds it, the floating IP can be neither
+    /// associated with a network interface, nor a NAT gateway's, nor
+    /// released. It stays allocated when the connection is deleted.
+    #[prost(string, tag = "15")]
+    pub floating_ip: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `VpnConnection`.
 pub mod vpn_connection {
@@ -2524,8 +2532,8 @@ pub struct CreateVpnConnectionRequest {
     /// `projects/{project}/zones/{zone}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The connection to create: its VPN gateway, customer gateway, type and
-    /// remote prefixes, and optionally its IPsec profile and tags.
+    /// The connection to create: its VPN gateway, customer gateway, floating
+    /// IP, type and remote prefixes, and optionally its IPsec profile and tags.
     #[prost(message, optional, tag = "2")]
     pub vpn_connection: ::core::option::Option<VpnConnection>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -2578,15 +2586,9 @@ pub struct VpnGateway {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// The full name of the VPC the gateway serves, of the same project, in
-    /// the zone's region. A VPC has at most one VPN gateway.
+    /// the zone's region. A VPC may have several VPN gateways.
     #[prost(string, tag = "2")]
     pub vpc: ::prost::alloc::string::String,
-    /// The full name of the floating IP the tunnels use as the gateway's
-    /// public address, of the same project and zone. While the gateway holds
-    /// it, the floating IP can be neither associated with a network interface
-    /// nor deleted. It stays allocated when the gateway is deleted.
-    #[prost(string, tag = "3")]
-    pub floating_ip: ::prost::alloc::string::String,
     /// Where the gateway is in serving its tunnels.
     #[prost(enumeration = "vpn_gateway::State", tag = "4")]
     pub state: i32,
@@ -2628,7 +2630,8 @@ pub mod vpn_gateway {
         /// The gateway is recorded and waits for a host of its zone to serve it.
         /// Its tunnels can't carry traffic yet.
         Placing = 1,
-        /// A host serves the gateway and announces its floating IP.
+        /// A host serves the gateway and announces its connections' floating
+        /// IPs.
         Active = 2,
         /// No host of the zone can serve the gateway now. It is served as soon as
         /// one can.
@@ -2696,8 +2699,7 @@ pub struct CreateVpnGatewayRequest {
     /// The zone to create the VPN gateway in, `projects/{project}/zones/{zone}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The gateway to create: its VPC and floating IP, and optionally its
-    /// tags.
+    /// The gateway to create: its VPC, and optionally its tags.
     #[prost(message, optional, tag = "2")]
     pub vpn_gateway: ::core::option::Option<VpnGateway>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -24217,6 +24219,9 @@ impl serde::Serialize for VpnConnection {
         if !self.tags.is_empty() {
             len += 1;
         }
+        if !self.floating_ip.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.network.v1beta1.VpnConnection", len)?;
         if !self.name.is_empty() {
@@ -24274,6 +24279,9 @@ impl serde::Serialize for VpnConnection {
         if !self.tags.is_empty() {
             struct_ser.serialize_field("tags", &self.tags)?;
         }
+        if !self.floating_ip.is_empty() {
+            struct_ser.serialize_field("floatingIp", &self.floating_ip)?;
+        }
         struct_ser.end()
     }
 }
@@ -24308,6 +24316,8 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
             "createTime",
             "creator",
             "tags",
+            "floating_ip",
+            "floatingIp",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -24325,6 +24335,7 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
             CreateTime,
             Creator,
             Tags,
+            FloatingIp,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -24386,6 +24397,9 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
                             }
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
+                            "floatingIp" | "floating_ip" => {
+                                Ok(GeneratedField::FloatingIp)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -24423,6 +24437,7 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut tags__ = None;
+                let mut floating_ip__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -24533,6 +24548,12 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
                                 map_.next_value::<std::collections::BTreeMap<_, _>>()?,
                             );
                         }
+                        GeneratedField::FloatingIp => {
+                            if floating_ip__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("floatingIp"));
+                            }
+                            floating_ip__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -24553,6 +24574,7 @@ impl<'de> serde::Deserialize<'de> for VpnConnection {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
+                    floating_ip: floating_ip__.unwrap_or_default(),
                 })
             }
         }
@@ -24831,9 +24853,6 @@ impl serde::Serialize for VpnGateway {
         if !self.vpc.is_empty() {
             len += 1;
         }
-        if !self.floating_ip.is_empty() {
-            len += 1;
-        }
         if self.state != 0 {
             len += 1;
         }
@@ -24853,9 +24872,6 @@ impl serde::Serialize for VpnGateway {
         }
         if !self.vpc.is_empty() {
             struct_ser.serialize_field("vpc", &self.vpc)?;
-        }
-        if !self.floating_ip.is_empty() {
-            struct_ser.serialize_field("floatingIp", &self.floating_ip)?;
         }
         if self.state != 0 {
             let v = vpn_gateway::State::try_from(self.state)
@@ -24885,8 +24901,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
         const FIELDS: &[&str] = &[
             "name",
             "vpc",
-            "floating_ip",
-            "floatingIp",
             "state",
             "create_time",
             "createTime",
@@ -24897,7 +24911,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
         enum GeneratedField {
             Name,
             Vpc,
-            FloatingIp,
             State,
             CreateTime,
             Creator,
@@ -24931,9 +24944,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
                         match value {
                             "name" => Ok(GeneratedField::Name),
                             "vpc" => Ok(GeneratedField::Vpc),
-                            "floatingIp" | "floating_ip" => {
-                                Ok(GeneratedField::FloatingIp)
-                            }
                             "state" => Ok(GeneratedField::State),
                             "createTime" | "create_time" => {
                                 Ok(GeneratedField::CreateTime)
@@ -24965,7 +24975,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
             {
                 let mut name__ = None;
                 let mut vpc__ = None;
-                let mut floating_ip__ = None;
                 let mut state__ = None;
                 let mut create_time__ = None;
                 let mut creator__ = None;
@@ -24983,12 +24992,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
                                 return Err(serde::de::Error::duplicate_field("vpc"));
                             }
                             vpc__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::FloatingIp => {
-                            if floating_ip__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("floatingIp"));
-                            }
-                            floating_ip__ = Some(map_.next_value()?);
                         }
                         GeneratedField::State => {
                             if state__.is_some() {
@@ -25026,7 +25029,6 @@ impl<'de> serde::Deserialize<'de> for VpnGateway {
                 Ok(VpnGateway {
                     name: name__.unwrap_or_default(),
                     vpc: vpc__.unwrap_or_default(),
-                    floating_ip: floating_ip__.unwrap_or_default(),
                     state: state__.unwrap_or_default(),
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
@@ -29019,9 +29021,9 @@ impl VpcClient {
 /// Calls `VpnConnectionService`.
 ///
 /// VPN connections: a site-to-site VPN tunnel between a VPN gateway, a VPC's
-/// end, and a customer gateway, the far end in your own network. A
-/// connection carries traffic between the VPC and the prefixes it names
-/// behind the far end.
+/// end, and a customer gateway, the far end in your own network, ended on a
+/// floating IP of the connection's own. A connection carries traffic
+/// between the VPC and the prefixes it names behind the far end.
 #[derive(Clone, Debug)]
 pub struct VpnConnectionClient {
     service: ::origincloud_core::Service,
@@ -29102,10 +29104,12 @@ impl VpnConnectionClient {
         )
     }
     /// Creates a VPN connection between a VPN gateway of the zone and a
-    /// customer gateway of the same project, in the zone's region. Refused
-    /// with `INVALID_ARGUMENT` when the customer gateway doesn't suit the
-    /// type, and for remote prefixes that aren't allowed. The operation is
-    /// done once the change is recorded. The platform generates the
+    /// customer gateway of the same project, in the zone's region, ended on a
+    /// floating IP of the same project and zone that has no association and
+    /// that no NAT gateway or other VPN connection holds. Refused with
+    /// `INVALID_ARGUMENT` when the customer gateway doesn't suit the type, for
+    /// remote prefixes that aren't allowed, and for a floating IP held
+    /// elsewhere. The operation is done once the change is recorded. The platform generates the
     /// connection's preshared key, and for `vpn_connection::Type::Wireguard` the gateway side's key
     /// pair; this response's `pre_shared_key` is the only place the
     /// preshared key is ever shown.
@@ -29243,8 +29247,9 @@ impl VpnConnectionClient {
             ),
         )
     }
-    /// Deletes a VPN connection. Routes to its VPN gateway stay. The operation
-    /// is done once the change is recorded.
+    /// Deletes a VPN connection. Its floating IP stays allocated, and routes to
+    /// its VPN gateway stay. The operation is done once the change is
+    /// recorded.
     ///
     /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
     pub async fn delete_vpn_connection(
@@ -29283,9 +29288,9 @@ impl VpnConnectionClient {
 }
 /// Calls `VpnGatewayService`.
 ///
-/// VPN gateways: a VPC's end of its site-to-site VPN tunnels. A gateway
-/// holds a floating IP, the public address the tunnels to your own network
-/// use. A VPC has at most one VPN gateway.
+/// VPN gateways: a VPC's end of its site-to-site VPN tunnels, in one zone.
+/// A gateway holds no address: each of its VPN connections ends on a
+/// floating IP of its own. A VPC may have several VPN gateways.
 #[derive(Clone, Debug)]
 pub struct VpnGatewayClient {
     service: ::origincloud_core::Service,
@@ -29365,10 +29370,9 @@ impl VpnGatewayClient {
             },
         )
     }
-    /// Creates a VPN gateway in a VPC that has none, holding a floating IP of
-    /// the same project and zone that has no association and that no NAT
-    /// gateway or other VPN gateway holds. The operation is done once the
-    /// change is recorded.
+    /// Creates a VPN gateway in a VPC, in the zone of `parent`. A VPC may have
+    /// several, up to the `max_vpn_gateways` quota. The operation is done once
+    /// the change is recorded.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpnGateway`] once the change is done.
     pub async fn create_vpn_gateway(
@@ -29456,9 +29460,9 @@ impl VpnGatewayClient {
             ),
         )
     }
-    /// Deletes a VPN gateway. Its floating IP stays allocated. Refused with
-    /// `FAILED_PRECONDITION` while a VPN connection or a route names the
-    /// gateway. The operation is done once the change is recorded.
+    /// Deletes a VPN gateway. Refused with `FAILED_PRECONDITION` while a VPN
+    /// connection or a route names the gateway. The operation is done once the
+    /// change is recorded.
     ///
     /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
     pub async fn delete_vpn_gateway(
