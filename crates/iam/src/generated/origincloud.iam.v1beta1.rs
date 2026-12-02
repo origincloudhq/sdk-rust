@@ -340,6 +340,14 @@ pub struct Permission {
     /// The action it allows, such as `create`.
     #[prost(string, tag = "5")]
     pub action: ::prost::alloc::string::String,
+    /// A few words for what it allows, such as `Protect snapshots`.
+    #[prost(string, tag = "6")]
+    pub title: ::prost::alloc::string::String,
+    /// One sentence on what holding it lets you do, and any consequence its
+    /// name doesn't show, such as that reading an instance's user data can
+    /// reveal the secrets passed in it.
+    #[prost(string, tag = "7")]
+    pub description: ::prost::alloc::string::String,
 }
 /// The request for GetPermission.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -396,13 +404,16 @@ pub struct TestIamPermissionsResponse {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Role {
     /// The role's resource name, such as `roles/owner`, `roles/viewer` or
-    /// `roles/billing.administrator`. A role binding names its role by it.
+    /// `roles/billing.administrator`. A role binding names its role by it. A
+    /// name `roles/{role}`, with no organization or project in it, is a
+    /// predefined role that Origin Cloud manages and no one can edit.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// The name the console shows, such as `Owner`.
     #[prost(string, tag = "3")]
     pub display_name: ::prost::alloc::string::String,
-    /// What holding the role allows, in a sentence.
+    /// What holding the role allows, what it notably doesn't, and, for a role
+    /// meant for one kind of program or service agent, who it is for.
     #[prost(string, tag = "4")]
     pub description: ::prost::alloc::string::String,
     /// The full names of the permissions the role grants,
@@ -6080,6 +6091,12 @@ impl serde::Serialize for Permission {
         if !self.action.is_empty() {
             len += 1;
         }
+        if !self.title.is_empty() {
+            len += 1;
+        }
+        if !self.description.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.Permission", len)?;
         if !self.name.is_empty() {
@@ -6093,6 +6110,12 @@ impl serde::Serialize for Permission {
         }
         if !self.action.is_empty() {
             struct_ser.serialize_field("action", &self.action)?;
+        }
+        if !self.title.is_empty() {
+            struct_ser.serialize_field("title", &self.title)?;
+        }
+        if !self.description.is_empty() {
+            struct_ser.serialize_field("description", &self.description)?;
         }
         struct_ser.end()
     }
@@ -6109,6 +6132,8 @@ impl<'de> serde::Deserialize<'de> for Permission {
             "resource_type",
             "resourceType",
             "action",
+            "title",
+            "description",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -6116,6 +6141,8 @@ impl<'de> serde::Deserialize<'de> for Permission {
             Service,
             ResourceType,
             Action,
+            Title,
+            Description,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6149,6 +6176,8 @@ impl<'de> serde::Deserialize<'de> for Permission {
                                 Ok(GeneratedField::ResourceType)
                             }
                             "action" => Ok(GeneratedField::Action),
+                            "title" => Ok(GeneratedField::Title),
+                            "description" => Ok(GeneratedField::Description),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -6176,6 +6205,8 @@ impl<'de> serde::Deserialize<'de> for Permission {
                 let mut service__ = None;
                 let mut resource_type__ = None;
                 let mut action__ = None;
+                let mut title__ = None;
+                let mut description__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -6204,6 +6235,20 @@ impl<'de> serde::Deserialize<'de> for Permission {
                             }
                             action__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Title => {
+                            if title__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("title"));
+                            }
+                            title__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Description => {
+                            if description__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("description"),
+                                );
+                            }
+                            description__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -6214,6 +6259,8 @@ impl<'de> serde::Deserialize<'de> for Permission {
                     service: service__.unwrap_or_default(),
                     resource_type: resource_type__.unwrap_or_default(),
                     action: action__.unwrap_or_default(),
+                    title: title__.unwrap_or_default(),
+                    description: description__.unwrap_or_default(),
                 })
             }
         }
@@ -8549,6 +8596,13 @@ impl PermissionClient {
 /// role binding grants one to a principal in an organization or in one of
 /// its projects. The same for every caller: any authenticated caller can
 /// read it, and no permission is needed.
+///
+/// A role's name says who manages it. A predefined role is named
+/// `roles/{role}`, with no organization or project in its name: Origin Cloud
+/// manages it, it changes with the platform, and no one can edit it. A role
+/// whose name starts with an organization or a project,
+/// `organizations/{organization}/roles/{role}` or
+/// `projects/{project}/roles/{role}`, is a custom role, the customer's own.
 #[derive(Clone, Debug)]
 pub struct RoleClient {
     service: ::origincloud_core::Service,
@@ -8587,7 +8641,8 @@ impl RoleClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Lists every predefined role, in catalog order.
+    /// Lists every predefined role, in catalog order. Each is named
+    /// `roles/{role}`: Origin Cloud manages it, and no one can edit it.
     pub async fn list_roles(
         &self,
         request: ListRolesRequest,
