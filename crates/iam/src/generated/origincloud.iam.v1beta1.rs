@@ -23,7 +23,9 @@ pub struct AuditLogEntry {
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
     /// service agent, or `//iam.origincloudapis.eu/services/{service}` for a
-    /// change the platform made itself.
+    /// change the platform made itself. A key use under a KMS grant names its
+    /// grantee instead, by the SPIFFE ID its certificate names, which ends in
+    /// `/zones/{zone}/hosts/{host}` or `/zones/{zone}/workloads/{workload}`.
     #[prost(string, tag = "3")]
     pub actor: ::prost::alloc::string::String,
     /// What was done, as a permission key names it, such as
