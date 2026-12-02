@@ -483,15 +483,33 @@ pub struct BasicRecordData {
     #[prost(string, repeated, tag = "1")]
     pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
-/// An alias: the record set answers with a platform resource's address, and
-/// follows it as it changes.
+/// An alias: the record set answers with a platform resource's addresses,
+/// and follows them as they change. The resource is in the zone's project,
+/// and its addresses are IPv4 addresses, so the record set is of type `record_set::Type::A`;
+/// an `record_set::Type::Aaaa` alias is refused.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct AliasRecordData {
-    /// The full name of the Floating IP whose address the record set answers
-    /// with, in the zone's project. A Floating IP's address is an IPv4 address, so the
-    /// record set is of type `record_set::Type::A`; an `record_set::Type::Aaaa` alias is refused.
-    #[prost(string, tag = "1")]
-    pub floating_ip: ::prost::alloc::string::String,
+    /// The resource the record set follows: exactly one of these.
+    #[prost(oneof = "alias_record_data::Target", tags = "1, 2")]
+    pub target: ::core::option::Option<alias_record_data::Target>,
+}
+/// Nested message and enum types in `AliasRecordData`.
+pub mod alias_record_data {
+    /// The resource the record set follows: exactly one of these.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Target {
+        /// The full name of the Floating IP whose address the record set answers
+        /// with.
+        #[prost(string, tag = "1")]
+        FloatingIp(::prost::alloc::string::String),
+        /// The full name of the load balancer whose addresses the record set
+        /// answers with: those of its zonal parts that are healthy now, as its
+        /// own `dns_name` answers. Only in a public zone. The record set's TTL is
+        /// 60 seconds, whatever `ttl` says, so that a zone that stops serving
+        /// leaves resolvers' caches within about a minute and a half.
+        #[prost(string, tag = "2")]
+        LoadBalancer(::prost::alloc::string::String),
+    }
 }
 /// The request for GetRecordSet.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -700,13 +718,20 @@ impl serde::Serialize for AliasRecordData {
     {
         use serde::ser::SerializeStruct;
         let mut len = 0;
-        if !self.floating_ip.is_empty() {
+        if self.target.is_some() {
             len += 1;
         }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.dns.v1beta1.AliasRecordData", len)?;
-        if !self.floating_ip.is_empty() {
-            struct_ser.serialize_field("floatingIp", &self.floating_ip)?;
+        if let Some(v) = self.target.as_ref() {
+            match v {
+                alias_record_data::Target::FloatingIp(v) => {
+                    struct_ser.serialize_field("floatingIp", v)?;
+                }
+                alias_record_data::Target::LoadBalancer(v) => {
+                    struct_ser.serialize_field("loadBalancer", v)?;
+                }
+            }
         }
         struct_ser.end()
     }
@@ -717,10 +742,16 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["floating_ip", "floatingIp"];
+        const FIELDS: &[&str] = &[
+            "floating_ip",
+            "floatingIp",
+            "load_balancer",
+            "loadBalancer",
+        ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             FloatingIp,
+            LoadBalancer,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -751,6 +782,9 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
                             "floatingIp" | "floating_ip" => {
                                 Ok(GeneratedField::FloatingIp)
                             }
+                            "loadBalancer" | "load_balancer" => {
+                                Ok(GeneratedField::LoadBalancer)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -774,14 +808,26 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
             where
                 V: serde::de::MapAccess<'de>,
             {
-                let mut floating_ip__ = None;
+                let mut target__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::FloatingIp => {
-                            if floating_ip__.is_some() {
+                            if target__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("floatingIp"));
                             }
-                            floating_ip__ = Some(map_.next_value()?);
+                            target__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(alias_record_data::Target::FloatingIp);
+                        }
+                        GeneratedField::LoadBalancer => {
+                            if target__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("loadBalancer"),
+                                );
+                            }
+                            target__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(alias_record_data::Target::LoadBalancer);
                         }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
@@ -789,7 +835,7 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
                     }
                 }
                 Ok(AliasRecordData {
-                    floating_ip: floating_ip__.unwrap_or_default(),
+                    target: target__,
                 })
             }
         }
@@ -5519,10 +5565,11 @@ impl RecordSetClient {
     /// Creates a record set. Refused with `CONFLICT` when the zone holds a
     /// record set of that name and type, or when a CNAME would share its name.
     /// Refused with `BAD_REQUEST` for a name outside the zone, a value its
-    /// type doesn't take, an alias to a Floating IP outside the zone's
-    /// project, or once the project's or organization's quota of record sets
-    /// is used up. An alias to a Floating IP that was created moments ago may
-    /// be refused with `SERVICE_UNAVAILABLE`, retryable.
+    /// type doesn't take, an alias to a Floating IP or a load balancer outside
+    /// the zone's project, an alias to a load balancer in a private zone, or
+    /// once the project's or organization's quota of record sets is used up.
+    /// An alias to a resource that was created moments ago may be refused with
+    /// `SERVICE_UNAVAILABLE`, retryable.
     pub async fn create_record_set(
         &self,
         mut request: CreateRecordSetRequest,
