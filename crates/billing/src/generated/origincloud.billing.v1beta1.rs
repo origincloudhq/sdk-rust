@@ -969,7 +969,7 @@ pub struct PriceList {
     /// `observability_ingested_sample`, `dns_hosted_zone`, `dns_query`,
     /// `secretmanager_secret_version`, `secretmanager_access`, `kms_key_version`,
     /// `kms_request`, `network_vpn_data_processed`, `network_vpn_connection`,
-    /// `network_load_balancer`.
+    /// `network_load_balancer`, `health_check`.
     #[prost(message, repeated, tag = "4")]
     pub families: ::prost::alloc::vec::Vec<PriceFamily>,
 }
@@ -992,7 +992,8 @@ pub struct Price {
     #[prost(string, tag = "1")]
     pub product_key: ::prost::alloc::string::String,
     /// The parts of the product key, split out: `instance_type` for an instance,
-    /// `storage_class` for a volume. Empty for a product that has none.
+    /// `storage_class` for a volume, `interval_class` for a health check. Empty
+    /// for a product that has none.
     #[prost(btree_map = "string, string", tag = "2")]
     pub dimensions: ::prost::alloc::collections::BTreeMap<
         ::prost::alloc::string::String,
