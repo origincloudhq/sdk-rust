@@ -32,7 +32,8 @@ crate's `src/longrunning/generated/`) is generated from the API definitions in
 - [prost-build](https://docs.rs/prost-build) writes the messages,
   [pbjson-build](https://docs.rs/pbjson-build) their proto3 JSON mapping, and the
   generator itself the clients, one per service, from each method's
-  `google.api.http` binding.
+  `google.api.http` binding, or, for a method with `additional_bindings`,
+  from all of them: the client takes the first the request fills.
 
 Everything it runs is pinned by `Cargo.lock`, so generating from the same API
 always gives the same code. `origincloud.{service}.{version}` becomes the

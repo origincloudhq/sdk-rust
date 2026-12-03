@@ -147,5 +147,5 @@ pub use pages::Pages;
 pub use runtime::{MaybeSend, MaybeSendFuture};
 pub use transport::{
     CONSISTENCY_TOKEN_HEADER, HttpBody, Method, Query, Request, json_body, new_request_id,
-    path_value, query,
+    no_binding, path_value, query,
 };
