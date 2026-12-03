@@ -502,13 +502,13 @@ pub mod alias_record_data {
         /// with.
         #[prost(string, tag = "1")]
         FloatingIp(::prost::alloc::string::String),
-        /// The full name of the load balancer whose addresses the record set
-        /// answers with: those of its zonal parts that are healthy now, as its
+        /// The full name of the network load balancer whose addresses the record
+        /// set answers with: those of its zonal parts that are healthy now, as its
         /// own `dns_name` answers. Only in a public zone. The record set's TTL is
         /// 60 seconds, whatever `ttl` says, so that a zone that stops serving
         /// leaves resolvers' caches within about a minute and a half.
         #[prost(string, tag = "2")]
-        LoadBalancer(::prost::alloc::string::String),
+        NetworkLoadBalancer(::prost::alloc::string::String),
     }
 }
 /// The request for GetRecordSet.
@@ -728,8 +728,8 @@ impl serde::Serialize for AliasRecordData {
                 alias_record_data::Target::FloatingIp(v) => {
                     struct_ser.serialize_field("floatingIp", v)?;
                 }
-                alias_record_data::Target::LoadBalancer(v) => {
-                    struct_ser.serialize_field("loadBalancer", v)?;
+                alias_record_data::Target::NetworkLoadBalancer(v) => {
+                    struct_ser.serialize_field("networkLoadBalancer", v)?;
                 }
             }
         }
@@ -745,13 +745,13 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
         const FIELDS: &[&str] = &[
             "floating_ip",
             "floatingIp",
-            "load_balancer",
-            "loadBalancer",
+            "network_load_balancer",
+            "networkLoadBalancer",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             FloatingIp,
-            LoadBalancer,
+            NetworkLoadBalancer,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -782,8 +782,8 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
                             "floatingIp" | "floating_ip" => {
                                 Ok(GeneratedField::FloatingIp)
                             }
-                            "loadBalancer" | "load_balancer" => {
-                                Ok(GeneratedField::LoadBalancer)
+                            "networkLoadBalancer" | "network_load_balancer" => {
+                                Ok(GeneratedField::NetworkLoadBalancer)
                             }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -819,15 +819,15 @@ impl<'de> serde::Deserialize<'de> for AliasRecordData {
                                 .next_value::<::std::option::Option<_>>()?
                                 .map(alias_record_data::Target::FloatingIp);
                         }
-                        GeneratedField::LoadBalancer => {
+                        GeneratedField::NetworkLoadBalancer => {
                             if target__.is_some() {
                                 return Err(
-                                    serde::de::Error::duplicate_field("loadBalancer"),
+                                    serde::de::Error::duplicate_field("networkLoadBalancer"),
                                 );
                             }
                             target__ = map_
                                 .next_value::<::std::option::Option<_>>()?
-                                .map(alias_record_data::Target::LoadBalancer);
+                                .map(alias_record_data::Target::NetworkLoadBalancer);
                         }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
@@ -5565,9 +5565,10 @@ impl RecordSetClient {
     /// Creates a record set. Refused with `CONFLICT` when the zone holds a
     /// record set of that name and type, or when a CNAME would share its name.
     /// Refused with `BAD_REQUEST` for a name outside the zone, a value its
-    /// type doesn't take, an alias to a Floating IP or a load balancer outside
-    /// the zone's project, an alias to a load balancer in a private zone, or
-    /// once the project's or organization's quota of record sets is used up.
+    /// type doesn't take, an alias to a Floating IP or a network load balancer
+    /// outside the zone's project, an alias to a network load balancer in a
+    /// private zone, or once the project's or organization's quota of record
+    /// sets is used up.
     /// An alias to a resource that was created moments ago may be refused with
     /// `SERVICE_UNAVAILABLE`, retryable.
     pub async fn create_record_set(

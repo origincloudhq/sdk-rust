@@ -6,9 +6,9 @@
 // source: origincloud/network/v1beta1/floating_ip.proto
 // source: origincloud/network/v1beta1/floating_ip_association.proto
 // source: origincloud/network/v1beta1/internet_gateway.proto
-// source: origincloud/network/v1beta1/load_balancer.proto
 // source: origincloud/network/v1beta1/nat_gateway.proto
 // source: origincloud/network/v1beta1/network_interface.proto
+// source: origincloud/network/v1beta1/network_load_balancer.proto
 // source: origincloud/network/v1beta1/resolver_policy.proto
 // source: origincloud/network/v1beta1/resolver_policy_association.proto
 // source: origincloud/network/v1beta1/route.proto
@@ -845,397 +845,6 @@ pub struct DeleteInternetGatewayRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
-/// A network load balancer: one address per zone it is enabled in, spreading
-/// the connections its listeners accept across their target groups.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct LoadBalancer {
-    /// The load balancer's resource name.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-    /// Who can reach the load balancer.
-    #[prost(enumeration = "load_balancer::Scheme", tag = "2")]
-    pub scheme: i32,
-    /// The VPC the load balancer is in, by its full name: its subnets'.
-    #[prost(string, tag = "3")]
-    pub vpc: ::prost::alloc::string::String,
-    /// The load balancer's part in each zone it is enabled in: at least one,
-    /// at most one per zone, all in subnets of one VPC. Fixed at creation: no
-    /// part is added, removed or changed later.
-    #[prost(message, repeated, tag = "4")]
-    pub zonal_parts: ::prost::alloc::vec::Vec<ZonalPart>,
-    /// The name the load balancer is reached by, which answers with the
-    /// address of each zonal part that has a healthy target. Empty until the
-    /// name is published.
-    #[prost(string, tag = "5")]
-    pub dns_name: ::prost::alloc::string::String,
-    /// Where the load balancer is in serving.
-    #[prost(enumeration = "load_balancer::State", tag = "6")]
-    pub state: i32,
-    /// When the load balancer was created.
-    #[prost(message, optional, tag = "7")]
-    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The principal that created the load balancer, by its full name on iam:
-    /// `//iam.origincloudapis.eu/users/{user}`,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
-    /// or a platform service agent's or service's name when the platform did.
-    #[prost(string, tag = "8")]
-    pub creator: ::prost::alloc::string::String,
-    /// Labels of your own, at most 50. The `origin:name` tag is the name the
-    /// console shows.
-    #[prost(btree_map = "string, string", tag = "9")]
-    pub tags: ::prost::alloc::collections::BTreeMap<
-        ::prost::alloc::string::String,
-        ::prost::alloc::string::String,
-    >,
-}
-/// Nested message and enum types in `LoadBalancer`.
-pub mod load_balancer {
-    /// Who can reach a load balancer.
-    #[derive(
-        Clone,
-        Copy,
-        Debug,
-        PartialEq,
-        Eq,
-        Hash,
-        PartialOrd,
-        Ord,
-        ::prost::Enumeration
-    )]
-    #[repr(i32)]
-    pub enum Scheme {
-        /// Not set.
-        Unspecified = 0,
-        /// Reached from the internet, on a Floating IP of each zonal part.
-        InternetFacing = 1,
-        /// Reached from inside its VPC, on an address of each zonal part's
-        /// subnet.
-        Internal = 2,
-    }
-    impl Scheme {
-        /// String value of the enum field names used in the ProtoBuf definition.
-        ///
-        /// The values are not transformed in any way and thus are considered stable
-        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
-        pub fn as_str_name(&self) -> &'static str {
-            match self {
-                Self::Unspecified => "SCHEME_UNSPECIFIED",
-                Self::InternetFacing => "INTERNET_FACING",
-                Self::Internal => "INTERNAL",
-            }
-        }
-        /// Creates an enum from field names used in the ProtoBuf definition.
-        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
-            match value {
-                "SCHEME_UNSPECIFIED" => Some(Self::Unspecified),
-                "INTERNET_FACING" => Some(Self::InternetFacing),
-                "INTERNAL" => Some(Self::Internal),
-                _ => None,
-            }
-        }
-    }
-    /// Where a load balancer, or one of its zonal parts, is in serving.
-    #[derive(
-        Clone,
-        Copy,
-        Debug,
-        PartialEq,
-        Eq,
-        Hash,
-        PartialOrd,
-        Ord,
-        ::prost::Enumeration
-    )]
-    #[repr(i32)]
-    pub enum State {
-        /// Not set.
-        Unspecified = 0,
-        /// Created and being set up; it serves no connections yet.
-        Provisioning = 1,
-        /// Serving.
-        Active = 2,
-        /// Serving, but a zonal part has no healthy target.
-        Degraded = 3,
-        /// Not serving.
-        Failed = 4,
-    }
-    impl State {
-        /// String value of the enum field names used in the ProtoBuf definition.
-        ///
-        /// The values are not transformed in any way and thus are considered stable
-        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
-        pub fn as_str_name(&self) -> &'static str {
-            match self {
-                Self::Unspecified => "STATE_UNSPECIFIED",
-                Self::Provisioning => "PROVISIONING",
-                Self::Active => "ACTIVE",
-                Self::Degraded => "DEGRADED",
-                Self::Failed => "FAILED",
-            }
-        }
-        /// Creates an enum from field names used in the ProtoBuf definition.
-        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
-            match value {
-                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
-                "PROVISIONING" => Some(Self::Provisioning),
-                "ACTIVE" => Some(Self::Active),
-                "DEGRADED" => Some(Self::Degraded),
-                "FAILED" => Some(Self::Failed),
-                _ => None,
-            }
-        }
-    }
-}
-/// A load balancer's part in one zone: its address there, which reaches the
-/// targets in that zone only.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ZonalPart {
-    /// The subnet the part is in, by its full name: a subnet of the same
-    /// project, in a zone of the load balancer's region. The part's zone is
-    /// the subnet's.
-    #[prost(string, tag = "1")]
-    pub subnet: ::prost::alloc::string::String,
-    /// The Floating IP an internet-facing part is reached on, by its full
-    /// name: one of the same project, in the subnet's zone, not associated
-    /// with a network interface and held by nothing else. Required for an
-    /// internet-facing load balancer, refused for an internal one. Deleting the
-    /// load balancer keeps the Floating IP.
-    #[prost(string, tag = "2")]
-    pub floating_ip: ::prost::alloc::string::String,
-    /// The part's address: its Floating IP's address for an internet-facing
-    /// load balancer, an address of its subnet for an internal one.
-    #[prost(string, tag = "3")]
-    pub address: ::prost::alloc::string::String,
-    /// Where the part is in serving.
-    #[prost(enumeration = "load_balancer::State", tag = "4")]
-    pub state: i32,
-}
-/// A protocol and port a load balancer accepts connections on, forwarded to
-/// a target group.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct Listener {
-    /// The listener's resource name.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-    /// The traffic the listener accepts.
-    #[prost(enumeration = "listener::Protocol", tag = "2")]
-    pub protocol: i32,
-    /// The port the listener accepts connections on, 1 to 65535.
-    #[prost(int32, tag = "3")]
-    pub port: i32,
-    /// The target group the connections are forwarded to, by its full name:
-    /// one in the load balancer's VPC, of the listener's protocol.
-    #[prost(string, tag = "4")]
-    pub target_group: ::prost::alloc::string::String,
-    /// When the listener was created.
-    #[prost(message, optional, tag = "5")]
-    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The principal that created the listener, by its full name on iam:
-    /// `//iam.origincloudapis.eu/users/{user}`,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
-    /// or a platform service agent's or service's name when the platform did.
-    #[prost(string, tag = "6")]
-    pub creator: ::prost::alloc::string::String,
-    /// Labels of your own, at most 50. The `origin:name` tag is the name the
-    /// console shows.
-    #[prost(btree_map = "string, string", tag = "7")]
-    pub tags: ::prost::alloc::collections::BTreeMap<
-        ::prost::alloc::string::String,
-        ::prost::alloc::string::String,
-    >,
-}
-/// Nested message and enum types in `Listener`.
-pub mod listener {
-    /// The traffic a listener accepts.
-    #[derive(
-        Clone,
-        Copy,
-        Debug,
-        PartialEq,
-        Eq,
-        Hash,
-        PartialOrd,
-        Ord,
-        ::prost::Enumeration
-    )]
-    #[repr(i32)]
-    pub enum Protocol {
-        /// Not set.
-        Unspecified = 0,
-        /// TCP.
-        Tcp = 1,
-        /// UDP.
-        Udp = 2,
-    }
-    impl Protocol {
-        /// String value of the enum field names used in the ProtoBuf definition.
-        ///
-        /// The values are not transformed in any way and thus are considered stable
-        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
-        pub fn as_str_name(&self) -> &'static str {
-            match self {
-                Self::Unspecified => "PROTOCOL_UNSPECIFIED",
-                Self::Tcp => "TCP",
-                Self::Udp => "UDP",
-            }
-        }
-        /// Creates an enum from field names used in the ProtoBuf definition.
-        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
-            match value {
-                "PROTOCOL_UNSPECIFIED" => Some(Self::Unspecified),
-                "TCP" => Some(Self::Tcp),
-                "UDP" => Some(Self::Udp),
-                _ => None,
-            }
-        }
-    }
-}
-/// The request for GetLoadBalancer.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct GetLoadBalancerRequest {
-    /// The load balancer to return.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-}
-/// The request for ListLoadBalancers.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ListLoadBalancersRequest {
-    /// The region whose load balancers to list,
-    /// `projects/{project}/regions/{region}`.
-    #[prost(string, tag = "1")]
-    pub parent: ::prost::alloc::string::String,
-    /// The most load balancers to return; the server clamps it, and 0 means
-    /// its default.
-    #[prost(int32, tag = "2")]
-    pub page_size: i32,
-    /// A previous response's `next_page_token`, for the page after it.
-    #[prost(string, tag = "3")]
-    pub page_token: ::prost::alloc::string::String,
-}
-/// The response for ListLoadBalancers.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct ListLoadBalancersResponse {
-    /// The load balancers on this page.
-    #[prost(message, repeated, tag = "1")]
-    pub load_balancers: ::prost::alloc::vec::Vec<LoadBalancer>,
-    /// The token for the next page; empty on the last one.
-    #[prost(string, tag = "2")]
-    pub next_page_token: ::prost::alloc::string::String,
-}
-/// The request for CreateLoadBalancer.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct CreateLoadBalancerRequest {
-    /// The region to create the load balancer in,
-    /// `projects/{project}/regions/{region}`.
-    #[prost(string, tag = "1")]
-    pub parent: ::prost::alloc::string::String,
-    /// The load balancer to create: its scheme and zonal parts, and
-    /// optionally its tags.
-    #[prost(message, optional, tag = "2")]
-    pub load_balancer: ::core::option::Option<LoadBalancer>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of creating a second load balancer.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for UpdateLoadBalancer.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct UpdateLoadBalancerRequest {
-    /// The load balancer, by its name, with the fields to change.
-    #[prost(message, optional, tag = "1")]
-    pub load_balancer: ::core::option::Option<LoadBalancer>,
-    /// The fields to change: `tags`, or `*`.
-    #[prost(message, optional, tag = "2")]
-    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of changing the load balancer again.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for DeleteLoadBalancer.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct DeleteLoadBalancerRequest {
-    /// The load balancer to delete.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation.
-    #[prost(string, tag = "2")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for GetListener.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct GetListenerRequest {
-    /// The listener to return.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-}
-/// The request for ListListeners.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ListListenersRequest {
-    /// The load balancer whose listeners to list,
-    /// `projects/{project}/regions/{region}/loadBalancers/{load_balancer}`.
-    #[prost(string, tag = "1")]
-    pub parent: ::prost::alloc::string::String,
-    /// The most listeners to return; the server clamps it, and 0 means its
-    /// default.
-    #[prost(int32, tag = "2")]
-    pub page_size: i32,
-    /// A previous response's `next_page_token`, for the page after it.
-    #[prost(string, tag = "3")]
-    pub page_token: ::prost::alloc::string::String,
-}
-/// The response for ListListeners.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct ListListenersResponse {
-    /// The listeners on this page.
-    #[prost(message, repeated, tag = "1")]
-    pub listeners: ::prost::alloc::vec::Vec<Listener>,
-    /// The token for the next page; empty on the last one.
-    #[prost(string, tag = "2")]
-    pub next_page_token: ::prost::alloc::string::String,
-}
-/// The request for CreateListener.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct CreateListenerRequest {
-    /// The load balancer to create the listener on,
-    /// `projects/{project}/regions/{region}/loadBalancers/{load_balancer}`.
-    #[prost(string, tag = "1")]
-    pub parent: ::prost::alloc::string::String,
-    /// The listener to create: its protocol, port and target group, and
-    /// optionally its tags.
-    #[prost(message, optional, tag = "2")]
-    pub listener: ::core::option::Option<Listener>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of creating a second listener.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for UpdateListener.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct UpdateListenerRequest {
-    /// The listener, by its name, with the fields to change.
-    #[prost(message, optional, tag = "1")]
-    pub listener: ::core::option::Option<Listener>,
-    /// The fields to change: `target_group`, `tags`, or `*`.
-    #[prost(message, optional, tag = "2")]
-    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of changing the listener again.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for DeleteListener.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct DeleteListenerRequest {
-    /// The listener to delete.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation.
-    #[prost(string, tag = "2")]
-    pub request_id: ::prost::alloc::string::String,
-}
 /// Shared IPv4 egress through one floating IP.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct NatGateway {
@@ -1515,6 +1124,398 @@ pub struct UpdateNetworkInterfaceRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteNetworkInterfaceRequest {
     /// The network interface to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// A network load balancer: one address per zone it is enabled in, spreading
+/// the connections its listeners accept across their target groups.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct NetworkLoadBalancer {
+    /// The network load balancer's resource name.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// Who can reach the network load balancer.
+    #[prost(enumeration = "network_load_balancer::Scheme", tag = "2")]
+    pub scheme: i32,
+    /// The VPC the network load balancer is in, by its full name: its subnets'.
+    #[prost(string, tag = "3")]
+    pub vpc: ::prost::alloc::string::String,
+    /// The network load balancer's part in each zone it is enabled in: at least
+    /// one, at most one per zone, all in subnets of one VPC. Fixed at creation: no
+    /// part is added, removed or changed later.
+    #[prost(message, repeated, tag = "4")]
+    pub zonal_parts: ::prost::alloc::vec::Vec<ZonalPart>,
+    /// The name the network load balancer is reached by, which answers with the
+    /// address of each zonal part that has a healthy target. Empty until the
+    /// name is published.
+    #[prost(string, tag = "5")]
+    pub dns_name: ::prost::alloc::string::String,
+    /// Where the network load balancer is in serving.
+    #[prost(enumeration = "network_load_balancer::State", tag = "6")]
+    pub state: i32,
+    /// When the network load balancer was created.
+    #[prost(message, optional, tag = "7")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The principal that created the network load balancer, by its full name
+    /// on iam:
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// or a platform service agent's or service's name when the platform did.
+    #[prost(string, tag = "8")]
+    pub creator: ::prost::alloc::string::String,
+    /// Labels of your own, at most 50. The `origin:name` tag is the name the
+    /// console shows.
+    #[prost(btree_map = "string, string", tag = "9")]
+    pub tags: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+}
+/// Nested message and enum types in `NetworkLoadBalancer`.
+pub mod network_load_balancer {
+    /// Who can reach a network load balancer.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Scheme {
+        /// Not set.
+        Unspecified = 0,
+        /// Reached from the internet, on a Floating IP of each zonal part.
+        InternetFacing = 1,
+        /// Reached from inside its VPC, on an address of each zonal part's
+        /// subnet.
+        Internal = 2,
+    }
+    impl Scheme {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "SCHEME_UNSPECIFIED",
+                Self::InternetFacing => "INTERNET_FACING",
+                Self::Internal => "INTERNAL",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "SCHEME_UNSPECIFIED" => Some(Self::Unspecified),
+                "INTERNET_FACING" => Some(Self::InternetFacing),
+                "INTERNAL" => Some(Self::Internal),
+                _ => None,
+            }
+        }
+    }
+    /// Where a network load balancer, or one of its zonal parts, is in serving.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Not set.
+        Unspecified = 0,
+        /// Created and being set up; it serves no connections yet.
+        Provisioning = 1,
+        /// Serving.
+        Active = 2,
+        /// Serving, but a zonal part has no healthy target.
+        Degraded = 3,
+        /// Not serving.
+        Failed = 4,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Provisioning => "PROVISIONING",
+                Self::Active => "ACTIVE",
+                Self::Degraded => "DEGRADED",
+                Self::Failed => "FAILED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "PROVISIONING" => Some(Self::Provisioning),
+                "ACTIVE" => Some(Self::Active),
+                "DEGRADED" => Some(Self::Degraded),
+                "FAILED" => Some(Self::Failed),
+                _ => None,
+            }
+        }
+    }
+}
+/// A network load balancer's part in one zone: its address there, which reaches
+/// the targets in that zone only.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ZonalPart {
+    /// The subnet the part is in, by its full name: a subnet of the same project,
+    /// in a zone of the network load balancer's region. The part's zone is the
+    /// subnet's.
+    #[prost(string, tag = "1")]
+    pub subnet: ::prost::alloc::string::String,
+    /// The Floating IP an internet-facing part is reached on, by its full name:
+    /// one of the same project, in the subnet's zone, not associated with a
+    /// network interface and held by nothing else. Required for an internet-facing
+    /// network load balancer, refused for an internal one. Deleting the network
+    /// load balancer keeps the Floating IP.
+    #[prost(string, tag = "2")]
+    pub floating_ip: ::prost::alloc::string::String,
+    /// The part's address: its Floating IP's address for an internet-facing
+    /// network load balancer, an address of its subnet for an internal one.
+    #[prost(string, tag = "3")]
+    pub address: ::prost::alloc::string::String,
+    /// Where the part is in serving.
+    #[prost(enumeration = "network_load_balancer::State", tag = "4")]
+    pub state: i32,
+}
+/// A protocol and port a network load balancer accepts connections on, forwarded
+/// to a target group.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Listener {
+    /// The listener's resource name.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The traffic the listener accepts.
+    #[prost(enumeration = "listener::Protocol", tag = "2")]
+    pub protocol: i32,
+    /// The port the listener accepts connections on, 1 to 65535.
+    #[prost(int32, tag = "3")]
+    pub port: i32,
+    /// The target group the connections are forwarded to, by its full name:
+    /// one in the network load balancer's VPC, of the listener's protocol.
+    #[prost(string, tag = "4")]
+    pub target_group: ::prost::alloc::string::String,
+    /// When the listener was created.
+    #[prost(message, optional, tag = "5")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The principal that created the listener, by its full name on iam:
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// or a platform service agent's or service's name when the platform did.
+    #[prost(string, tag = "6")]
+    pub creator: ::prost::alloc::string::String,
+    /// Labels of your own, at most 50. The `origin:name` tag is the name the
+    /// console shows.
+    #[prost(btree_map = "string, string", tag = "7")]
+    pub tags: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+}
+/// Nested message and enum types in `Listener`.
+pub mod listener {
+    /// The traffic a listener accepts.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Protocol {
+        /// Not set.
+        Unspecified = 0,
+        /// TCP.
+        Tcp = 1,
+        /// UDP.
+        Udp = 2,
+    }
+    impl Protocol {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "PROTOCOL_UNSPECIFIED",
+                Self::Tcp => "TCP",
+                Self::Udp => "UDP",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "PROTOCOL_UNSPECIFIED" => Some(Self::Unspecified),
+                "TCP" => Some(Self::Tcp),
+                "UDP" => Some(Self::Udp),
+                _ => None,
+            }
+        }
+    }
+}
+/// The request for GetNetworkLoadBalancer.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNetworkLoadBalancerRequest {
+    /// The network load balancer to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListNetworkLoadBalancers.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListNetworkLoadBalancersRequest {
+    /// The region whose network load balancers to list,
+    /// `projects/{project}/regions/{region}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most network load balancers to return; the server clamps it, and 0
+    /// means its default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListNetworkLoadBalancers.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListNetworkLoadBalancersResponse {
+    /// The network load balancers on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub network_load_balancers: ::prost::alloc::vec::Vec<NetworkLoadBalancer>,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateNetworkLoadBalancer.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateNetworkLoadBalancerRequest {
+    /// The region to create the network load balancer in,
+    /// `projects/{project}/regions/{region}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The network load balancer to create: its scheme and zonal parts, and
+    /// optionally its tags.
+    #[prost(message, optional, tag = "2")]
+    pub network_load_balancer: ::core::option::Option<NetworkLoadBalancer>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of creating a second network load balancer.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for UpdateNetworkLoadBalancer.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateNetworkLoadBalancerRequest {
+    /// The network load balancer, by its name, with the fields to change.
+    #[prost(message, optional, tag = "1")]
+    pub network_load_balancer: ::core::option::Option<NetworkLoadBalancer>,
+    /// The fields to change: `tags`, or `*`.
+    #[prost(message, optional, tag = "2")]
+    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of changing the network load balancer again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteNetworkLoadBalancer.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteNetworkLoadBalancerRequest {
+    /// The network load balancer to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for GetListener.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetListenerRequest {
+    /// The listener to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListListeners.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListListenersRequest {
+    /// The network load balancer whose listeners to list,
+    /// `projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most listeners to return; the server clamps it, and 0 means its
+    /// default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListListeners.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListListenersResponse {
+    /// The listeners on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub listeners: ::prost::alloc::vec::Vec<Listener>,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateListener.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateListenerRequest {
+    /// The network load balancer to create the listener on,
+    /// `projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The listener to create: its protocol, port and target group, and
+    /// optionally its tags.
+    #[prost(message, optional, tag = "2")]
+    pub listener: ::core::option::Option<Listener>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of creating a second listener.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for UpdateListener.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateListenerRequest {
+    /// The listener, by its name, with the fields to change.
+    #[prost(message, optional, tag = "1")]
+    pub listener: ::core::option::Option<Listener>,
+    /// The fields to change: `target_group`, `tags`, or `*`.
+    #[prost(message, optional, tag = "2")]
+    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of changing the listener again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteListener.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteListenerRequest {
+    /// The listener to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// A UUID; a repeat with the same id returns the first request's
@@ -2418,7 +2419,7 @@ pub struct Subnet {
     /// as the compute API's `LaunchInstance` does from an interface spec, gives that interface a
     /// floating IP of its own, released when the instance is terminated. The
     /// interface is created with its address or not at all: with none free in
-    /// the zone, or the public IP quota used up, the instance is `load_balancer::State::Failed`
+    /// the zone, or the public IP quota used up, the instance is `network_load_balancer::State::Failed`
     /// with the reason. `CreateInstance` takes existing interfaces, so an instance it launches
     /// gets none: create a floating IP and a floating IP association for its
     /// interface instead.
@@ -2537,8 +2538,8 @@ pub struct DeleteSubnetRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
-/// The network interfaces a load balancer's listener forwards connections
-/// to, and how their health is checked.
+/// The network interfaces a network load balancer's listener forwards
+/// connections to, and how their health is checked.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TargetGroup {
     /// The target group's resource name.
@@ -2783,7 +2784,7 @@ pub mod target_health {
     pub enum State {
         /// Not set.
         Unspecified = 0,
-        /// No load balancer's listener forwards to the target group, so the
+        /// No network load balancer's listener forwards to the target group, so the
         /// target isn't checked.
         Unused = 1,
         /// A listener forwards to the target group and the target's first
@@ -5589,161 +5590,6 @@ impl<'de> serde::Deserialize<'de> for CreateListenerRequest {
             )
     }
 }
-impl serde::Serialize for CreateLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.parent.is_empty() {
-            len += 1;
-        }
-        if self.load_balancer.is_some() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.CreateLoadBalancerRequest",
-                len,
-            )?;
-        if !self.parent.is_empty() {
-            struct_ser.serialize_field("parent", &self.parent)?;
-        }
-        if let Some(v) = self.load_balancer.as_ref() {
-            struct_ser.serialize_field("loadBalancer", v)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for CreateLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "parent",
-            "load_balancer",
-            "loadBalancer",
-            "request_id",
-            "requestId",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Parent,
-            LoadBalancer,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "parent" => Ok(GeneratedField::Parent),
-                            "loadBalancer" | "load_balancer" => {
-                                Ok(GeneratedField::LoadBalancer)
-                            }
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = CreateLoadBalancerRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.CreateLoadBalancerRequest",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<CreateLoadBalancerRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut parent__ = None;
-                let mut load_balancer__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Parent => {
-                            if parent__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("parent"));
-                            }
-                            parent__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::LoadBalancer => {
-                            if load_balancer__.is_some() {
-                                return Err(
-                                    serde::de::Error::duplicate_field("loadBalancer"),
-                                );
-                            }
-                            load_balancer__ = map_.next_value()?;
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(CreateLoadBalancerRequest {
-                    parent: parent__.unwrap_or_default(),
-                    load_balancer: load_balancer__,
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.CreateLoadBalancerRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for CreateNatGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -6047,6 +5893,161 @@ impl<'de> serde::Deserialize<'de> for CreateNetworkInterfaceRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.CreateNetworkInterfaceRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for CreateNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.network_load_balancer.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.CreateNetworkLoadBalancerRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if let Some(v) = self.network_load_balancer.as_ref() {
+            struct_ser.serialize_field("networkLoadBalancer", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "network_load_balancer",
+            "networkLoadBalancer",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            NetworkLoadBalancer,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "networkLoadBalancer" | "network_load_balancer" => {
+                                Ok(GeneratedField::NetworkLoadBalancer)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateNetworkLoadBalancerRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.CreateNetworkLoadBalancerRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<CreateNetworkLoadBalancerRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut network_load_balancer__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NetworkLoadBalancer => {
+                            if network_load_balancer__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("networkLoadBalancer"),
+                                );
+                            }
+                            network_load_balancer__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateNetworkLoadBalancerRequest {
+                    parent: parent__.unwrap_or_default(),
+                    network_load_balancer: network_load_balancer__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.CreateNetworkLoadBalancerRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -9436,135 +9437,6 @@ impl<'de> serde::Deserialize<'de> for DeleteListenerRequest {
             )
     }
 }
-impl serde::Serialize for DeleteLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.name.is_empty() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.DeleteLoadBalancerRequest",
-                len,
-            )?;
-        if !self.name.is_empty() {
-            struct_ser.serialize_field("name", &self.name)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for DeleteLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Name,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "name" => Ok(GeneratedField::Name),
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = DeleteLoadBalancerRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.DeleteLoadBalancerRequest",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<DeleteLoadBalancerRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut name__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Name => {
-                            if name__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("name"));
-                            }
-                            name__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(DeleteLoadBalancerRequest {
-                    name: name__.unwrap_or_default(),
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.DeleteLoadBalancerRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for DeleteNatGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -9818,6 +9690,135 @@ impl<'de> serde::Deserialize<'de> for DeleteNetworkInterfaceRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.DeleteNetworkInterfaceRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for DeleteNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.DeleteNetworkLoadBalancerRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteNetworkLoadBalancerRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.DeleteNetworkLoadBalancerRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<DeleteNetworkLoadBalancerRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteNetworkLoadBalancerRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.DeleteNetworkLoadBalancerRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -12896,119 +12897,6 @@ impl<'de> serde::Deserialize<'de> for GetListenerRequest {
             )
     }
 }
-impl serde::Serialize for GetLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.name.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.GetLoadBalancerRequest",
-                len,
-            )?;
-        if !self.name.is_empty() {
-            struct_ser.serialize_field("name", &self.name)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for GetLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &["name"];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Name,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "name" => Ok(GeneratedField::Name),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = GetLoadBalancerRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.GetLoadBalancerRequest",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<GetLoadBalancerRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut name__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Name => {
-                            if name__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("name"));
-                            }
-                            name__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(GetLoadBalancerRequest {
-                    name: name__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.GetLoadBalancerRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for GetNatGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13225,6 +13113,119 @@ impl<'de> serde::Deserialize<'de> for GetNetworkInterfaceRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.GetNetworkInterfaceRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.GetNetworkLoadBalancerRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetNetworkLoadBalancerRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.GetNetworkLoadBalancerRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetNetworkLoadBalancerRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetNetworkLoadBalancerRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.GetNetworkLoadBalancerRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -17667,303 +17668,6 @@ impl<'de> serde::Deserialize<'de> for ListListenersResponse {
             )
     }
 }
-impl serde::Serialize for ListLoadBalancersRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.parent.is_empty() {
-            len += 1;
-        }
-        if self.page_size != 0 {
-            len += 1;
-        }
-        if !self.page_token.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.ListLoadBalancersRequest",
-                len,
-            )?;
-        if !self.parent.is_empty() {
-            struct_ser.serialize_field("parent", &self.parent)?;
-        }
-        if self.page_size != 0 {
-            struct_ser.serialize_field("pageSize", &self.page_size)?;
-        }
-        if !self.page_token.is_empty() {
-            struct_ser.serialize_field("pageToken", &self.page_token)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for ListLoadBalancersRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "parent",
-            "page_size",
-            "pageSize",
-            "page_token",
-            "pageToken",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Parent,
-            PageSize,
-            PageToken,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "parent" => Ok(GeneratedField::Parent),
-                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
-                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = ListLoadBalancersRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.ListLoadBalancersRequest",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<ListLoadBalancersRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut parent__ = None;
-                let mut page_size__ = None;
-                let mut page_token__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Parent => {
-                            if parent__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("parent"));
-                            }
-                            parent__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::PageSize => {
-                            if page_size__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("pageSize"));
-                            }
-                            page_size__ = Some(
-                                map_
-                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
-                                    .0,
-                            );
-                        }
-                        GeneratedField::PageToken => {
-                            if page_token__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("pageToken"));
-                            }
-                            page_token__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(ListLoadBalancersRequest {
-                    parent: parent__.unwrap_or_default(),
-                    page_size: page_size__.unwrap_or_default(),
-                    page_token: page_token__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.ListLoadBalancersRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
-impl serde::Serialize for ListLoadBalancersResponse {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.load_balancers.is_empty() {
-            len += 1;
-        }
-        if !self.next_page_token.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.ListLoadBalancersResponse",
-                len,
-            )?;
-        if !self.load_balancers.is_empty() {
-            struct_ser.serialize_field("loadBalancers", &self.load_balancers)?;
-        }
-        if !self.next_page_token.is_empty() {
-            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for ListLoadBalancersResponse {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "load_balancers",
-            "loadBalancers",
-            "next_page_token",
-            "nextPageToken",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            LoadBalancers,
-            NextPageToken,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "loadBalancers" | "load_balancers" => {
-                                Ok(GeneratedField::LoadBalancers)
-                            }
-                            "nextPageToken" | "next_page_token" => {
-                                Ok(GeneratedField::NextPageToken)
-                            }
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = ListLoadBalancersResponse;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.ListLoadBalancersResponse",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<ListLoadBalancersResponse, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut load_balancers__ = None;
-                let mut next_page_token__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::LoadBalancers => {
-                            if load_balancers__.is_some() {
-                                return Err(
-                                    serde::de::Error::duplicate_field("loadBalancers"),
-                                );
-                            }
-                            load_balancers__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::NextPageToken => {
-                            if next_page_token__.is_some() {
-                                return Err(
-                                    serde::de::Error::duplicate_field("nextPageToken"),
-                                );
-                            }
-                            next_page_token__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(ListLoadBalancersResponse {
-                    load_balancers: load_balancers__.unwrap_or_default(),
-                    next_page_token: next_page_token__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.ListLoadBalancersResponse",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for ListNatGatewaysRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -18570,6 +18274,304 @@ impl<'de> serde::Deserialize<'de> for ListNetworkInterfacesResponse {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.ListNetworkInterfacesResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListNetworkLoadBalancersRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancersRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListNetworkLoadBalancersRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkLoadBalancersRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListNetworkLoadBalancersRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListNetworkLoadBalancersRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkLoadBalancersRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancersRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListNetworkLoadBalancersResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.network_load_balancers.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancersResponse",
+                len,
+            )?;
+        if !self.network_load_balancers.is_empty() {
+            struct_ser
+                .serialize_field("networkLoadBalancers", &self.network_load_balancers)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListNetworkLoadBalancersResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "network_load_balancers",
+            "networkLoadBalancers",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            NetworkLoadBalancers,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "networkLoadBalancers" | "network_load_balancers" => {
+                                Ok(GeneratedField::NetworkLoadBalancers)
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkLoadBalancersResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListNetworkLoadBalancersResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListNetworkLoadBalancersResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut network_load_balancers__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::NetworkLoadBalancers => {
+                            if network_load_balancers__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("networkLoadBalancers"),
+                                );
+                            }
+                            network_load_balancers__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkLoadBalancersResponse {
+                    network_load_balancers: network_load_balancers__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancersResponse",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -23034,448 +23036,6 @@ impl<'de> serde::Deserialize<'de> for listener::Protocol {
         deserializer.deserialize_any(GeneratedVisitor)
     }
 }
-impl serde::Serialize for LoadBalancer {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.name.is_empty() {
-            len += 1;
-        }
-        if self.scheme != 0 {
-            len += 1;
-        }
-        if !self.vpc.is_empty() {
-            len += 1;
-        }
-        if !self.zonal_parts.is_empty() {
-            len += 1;
-        }
-        if !self.dns_name.is_empty() {
-            len += 1;
-        }
-        if self.state != 0 {
-            len += 1;
-        }
-        if self.create_time.is_some() {
-            len += 1;
-        }
-        if !self.creator.is_empty() {
-            len += 1;
-        }
-        if !self.tags.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct("origincloud.network.v1beta1.LoadBalancer", len)?;
-        if !self.name.is_empty() {
-            struct_ser.serialize_field("name", &self.name)?;
-        }
-        if self.scheme != 0 {
-            let v = load_balancer::Scheme::try_from(self.scheme)
-                .map_err(|_| serde::ser::Error::custom(
-                    format!("Invalid variant {}", self.scheme),
-                ))?;
-            struct_ser.serialize_field("scheme", &v)?;
-        }
-        if !self.vpc.is_empty() {
-            struct_ser.serialize_field("vpc", &self.vpc)?;
-        }
-        if !self.zonal_parts.is_empty() {
-            struct_ser.serialize_field("zonalParts", &self.zonal_parts)?;
-        }
-        if !self.dns_name.is_empty() {
-            struct_ser.serialize_field("dnsName", &self.dns_name)?;
-        }
-        if self.state != 0 {
-            let v = load_balancer::State::try_from(self.state)
-                .map_err(|_| serde::ser::Error::custom(
-                    format!("Invalid variant {}", self.state),
-                ))?;
-            struct_ser.serialize_field("state", &v)?;
-        }
-        if let Some(v) = self.create_time.as_ref() {
-            struct_ser.serialize_field("createTime", v)?;
-        }
-        if !self.creator.is_empty() {
-            struct_ser.serialize_field("creator", &self.creator)?;
-        }
-        if !self.tags.is_empty() {
-            struct_ser.serialize_field("tags", &self.tags)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for LoadBalancer {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "name",
-            "scheme",
-            "vpc",
-            "zonal_parts",
-            "zonalParts",
-            "dns_name",
-            "dnsName",
-            "state",
-            "create_time",
-            "createTime",
-            "creator",
-            "tags",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Name,
-            Scheme,
-            Vpc,
-            ZonalParts,
-            DnsName,
-            State,
-            CreateTime,
-            Creator,
-            Tags,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "name" => Ok(GeneratedField::Name),
-                            "scheme" => Ok(GeneratedField::Scheme),
-                            "vpc" => Ok(GeneratedField::Vpc),
-                            "zonalParts" | "zonal_parts" => {
-                                Ok(GeneratedField::ZonalParts)
-                            }
-                            "dnsName" | "dns_name" => Ok(GeneratedField::DnsName),
-                            "state" => Ok(GeneratedField::State),
-                            "createTime" | "create_time" => {
-                                Ok(GeneratedField::CreateTime)
-                            }
-                            "creator" => Ok(GeneratedField::Creator),
-                            "tags" => Ok(GeneratedField::Tags),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = LoadBalancer;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter.write_str("struct origincloud.network.v1beta1.LoadBalancer")
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<LoadBalancer, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut name__ = None;
-                let mut scheme__ = None;
-                let mut vpc__ = None;
-                let mut zonal_parts__ = None;
-                let mut dns_name__ = None;
-                let mut state__ = None;
-                let mut create_time__ = None;
-                let mut creator__ = None;
-                let mut tags__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Name => {
-                            if name__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("name"));
-                            }
-                            name__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::Scheme => {
-                            if scheme__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("scheme"));
-                            }
-                            scheme__ = Some(
-                                map_.next_value::<load_balancer::Scheme>()? as i32,
-                            );
-                        }
-                        GeneratedField::Vpc => {
-                            if vpc__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("vpc"));
-                            }
-                            vpc__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::ZonalParts => {
-                            if zonal_parts__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("zonalParts"));
-                            }
-                            zonal_parts__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::DnsName => {
-                            if dns_name__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("dnsName"));
-                            }
-                            dns_name__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::State => {
-                            if state__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("state"));
-                            }
-                            state__ = Some(
-                                map_.next_value::<load_balancer::State>()? as i32,
-                            );
-                        }
-                        GeneratedField::CreateTime => {
-                            if create_time__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("createTime"));
-                            }
-                            create_time__ = map_.next_value()?;
-                        }
-                        GeneratedField::Creator => {
-                            if creator__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("creator"));
-                            }
-                            creator__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::Tags => {
-                            if tags__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("tags"));
-                            }
-                            tags__ = Some(
-                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
-                            );
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(LoadBalancer {
-                    name: name__.unwrap_or_default(),
-                    scheme: scheme__.unwrap_or_default(),
-                    vpc: vpc__.unwrap_or_default(),
-                    zonal_parts: zonal_parts__.unwrap_or_default(),
-                    dns_name: dns_name__.unwrap_or_default(),
-                    state: state__.unwrap_or_default(),
-                    create_time: create_time__,
-                    creator: creator__.unwrap_or_default(),
-                    tags: tags__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.LoadBalancer",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
-impl serde::Serialize for load_balancer::Scheme {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let variant = match self {
-            Self::Unspecified => "SCHEME_UNSPECIFIED",
-            Self::InternetFacing => "INTERNET_FACING",
-            Self::Internal => "INTERNAL",
-        };
-        serializer.serialize_str(variant)
-    }
-}
-impl<'de> serde::Deserialize<'de> for load_balancer::Scheme {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &["SCHEME_UNSPECIFIED", "INTERNET_FACING", "INTERNAL"];
-        struct GeneratedVisitor;
-        impl serde::de::Visitor<'_> for GeneratedVisitor {
-            type Value = load_balancer::Scheme;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                write!(formatter, "expected one of: {:?}", & FIELDS)
-            }
-            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                i32::try_from(v)
-                    .ok()
-                    .and_then(|x| {
-                        x
-                            .try_into()
-                            .ok()
-                            .or_else(|| Some(load_balancer::Scheme::default()))
-                    })
-                    .ok_or_else(|| {
-                        serde::de::Error::invalid_value(
-                            serde::de::Unexpected::Signed(v),
-                            &self,
-                        )
-                    })
-            }
-            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                i32::try_from(v)
-                    .ok()
-                    .and_then(|x| {
-                        x
-                            .try_into()
-                            .ok()
-                            .or_else(|| Some(load_balancer::Scheme::default()))
-                    })
-                    .ok_or_else(|| {
-                        serde::de::Error::invalid_value(
-                            serde::de::Unexpected::Unsigned(v),
-                            &self,
-                        )
-                    })
-            }
-            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                match value {
-                    "SCHEME_UNSPECIFIED" => Ok(load_balancer::Scheme::Unspecified),
-                    "INTERNET_FACING" => Ok(load_balancer::Scheme::InternetFacing),
-                    "INTERNAL" => Ok(load_balancer::Scheme::Internal),
-                    _ => Ok(load_balancer::Scheme::default()),
-                }
-            }
-        }
-        deserializer.deserialize_any(GeneratedVisitor)
-    }
-}
-impl serde::Serialize for load_balancer::State {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let variant = match self {
-            Self::Unspecified => "STATE_UNSPECIFIED",
-            Self::Provisioning => "PROVISIONING",
-            Self::Active => "ACTIVE",
-            Self::Degraded => "DEGRADED",
-            Self::Failed => "FAILED",
-        };
-        serializer.serialize_str(variant)
-    }
-}
-impl<'de> serde::Deserialize<'de> for load_balancer::State {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "STATE_UNSPECIFIED",
-            "PROVISIONING",
-            "ACTIVE",
-            "DEGRADED",
-            "FAILED",
-        ];
-        struct GeneratedVisitor;
-        impl serde::de::Visitor<'_> for GeneratedVisitor {
-            type Value = load_balancer::State;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                write!(formatter, "expected one of: {:?}", & FIELDS)
-            }
-            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                i32::try_from(v)
-                    .ok()
-                    .and_then(|x| {
-                        x
-                            .try_into()
-                            .ok()
-                            .or_else(|| Some(load_balancer::State::default()))
-                    })
-                    .ok_or_else(|| {
-                        serde::de::Error::invalid_value(
-                            serde::de::Unexpected::Signed(v),
-                            &self,
-                        )
-                    })
-            }
-            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                i32::try_from(v)
-                    .ok()
-                    .and_then(|x| {
-                        x
-                            .try_into()
-                            .ok()
-                            .or_else(|| Some(load_balancer::State::default()))
-                    })
-                    .ok_or_else(|| {
-                        serde::de::Error::invalid_value(
-                            serde::de::Unexpected::Unsigned(v),
-                            &self,
-                        )
-                    })
-            }
-            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                match value {
-                    "STATE_UNSPECIFIED" => Ok(load_balancer::State::Unspecified),
-                    "PROVISIONING" => Ok(load_balancer::State::Provisioning),
-                    "ACTIVE" => Ok(load_balancer::State::Active),
-                    "DEGRADED" => Ok(load_balancer::State::Degraded),
-                    "FAILED" => Ok(load_balancer::State::Failed),
-                    _ => Ok(load_balancer::State::default()),
-                }
-            }
-        }
-        deserializer.deserialize_any(GeneratedVisitor)
-    }
-}
 impl serde::Serialize for NatGateway {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -24083,6 +23643,453 @@ impl<'de> serde::Deserialize<'de> for network_interface::State {
                     "AVAILABLE" => Ok(network_interface::State::Available),
                     "ATTACHED" => Ok(network_interface::State::Attached),
                     _ => Ok(network_interface::State::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for NetworkLoadBalancer {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.scheme != 0 {
+            len += 1;
+        }
+        if !self.vpc.is_empty() {
+            len += 1;
+        }
+        if !self.zonal_parts.is_empty() {
+            len += 1;
+        }
+        if !self.dns_name.is_empty() {
+            len += 1;
+        }
+        if self.state != 0 {
+            len += 1;
+        }
+        if self.create_time.is_some() {
+            len += 1;
+        }
+        if !self.creator.is_empty() {
+            len += 1;
+        }
+        if !self.tags.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.network.v1beta1.NetworkLoadBalancer", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.scheme != 0 {
+            let v = network_load_balancer::Scheme::try_from(self.scheme)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.scheme),
+                ))?;
+            struct_ser.serialize_field("scheme", &v)?;
+        }
+        if !self.vpc.is_empty() {
+            struct_ser.serialize_field("vpc", &self.vpc)?;
+        }
+        if !self.zonal_parts.is_empty() {
+            struct_ser.serialize_field("zonalParts", &self.zonal_parts)?;
+        }
+        if !self.dns_name.is_empty() {
+            struct_ser.serialize_field("dnsName", &self.dns_name)?;
+        }
+        if self.state != 0 {
+            let v = network_load_balancer::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if let Some(v) = self.create_time.as_ref() {
+            struct_ser.serialize_field("createTime", v)?;
+        }
+        if !self.creator.is_empty() {
+            struct_ser.serialize_field("creator", &self.creator)?;
+        }
+        if !self.tags.is_empty() {
+            struct_ser.serialize_field("tags", &self.tags)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for NetworkLoadBalancer {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "scheme",
+            "vpc",
+            "zonal_parts",
+            "zonalParts",
+            "dns_name",
+            "dnsName",
+            "state",
+            "create_time",
+            "createTime",
+            "creator",
+            "tags",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Scheme,
+            Vpc,
+            ZonalParts,
+            DnsName,
+            State,
+            CreateTime,
+            Creator,
+            Tags,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "scheme" => Ok(GeneratedField::Scheme),
+                            "vpc" => Ok(GeneratedField::Vpc),
+                            "zonalParts" | "zonal_parts" => {
+                                Ok(GeneratedField::ZonalParts)
+                            }
+                            "dnsName" | "dns_name" => Ok(GeneratedField::DnsName),
+                            "state" => Ok(GeneratedField::State),
+                            "createTime" | "create_time" => {
+                                Ok(GeneratedField::CreateTime)
+                            }
+                            "creator" => Ok(GeneratedField::Creator),
+                            "tags" => Ok(GeneratedField::Tags),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = NetworkLoadBalancer;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.network.v1beta1.NetworkLoadBalancer")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<NetworkLoadBalancer, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut scheme__ = None;
+                let mut vpc__ = None;
+                let mut zonal_parts__ = None;
+                let mut dns_name__ = None;
+                let mut state__ = None;
+                let mut create_time__ = None;
+                let mut creator__ = None;
+                let mut tags__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Scheme => {
+                            if scheme__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scheme"));
+                            }
+                            scheme__ = Some(
+                                map_.next_value::<network_load_balancer::Scheme>()? as i32,
+                            );
+                        }
+                        GeneratedField::Vpc => {
+                            if vpc__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("vpc"));
+                            }
+                            vpc__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ZonalParts => {
+                            if zonal_parts__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("zonalParts"));
+                            }
+                            zonal_parts__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DnsName => {
+                            if dns_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("dnsName"));
+                            }
+                            dns_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(
+                                map_.next_value::<network_load_balancer::State>()? as i32,
+                            );
+                        }
+                        GeneratedField::CreateTime => {
+                            if create_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createTime"));
+                            }
+                            create_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::Creator => {
+                            if creator__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("creator"));
+                            }
+                            creator__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Tags => {
+                            if tags__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tags"));
+                            }
+                            tags__ = Some(
+                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(NetworkLoadBalancer {
+                    name: name__.unwrap_or_default(),
+                    scheme: scheme__.unwrap_or_default(),
+                    vpc: vpc__.unwrap_or_default(),
+                    zonal_parts: zonal_parts__.unwrap_or_default(),
+                    dns_name: dns_name__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    create_time: create_time__,
+                    creator: creator__.unwrap_or_default(),
+                    tags: tags__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.NetworkLoadBalancer",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for network_load_balancer::Scheme {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "SCHEME_UNSPECIFIED",
+            Self::InternetFacing => "INTERNET_FACING",
+            Self::Internal => "INTERNAL",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for network_load_balancer::Scheme {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["SCHEME_UNSPECIFIED", "INTERNET_FACING", "INTERNAL"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = network_load_balancer::Scheme;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(network_load_balancer::Scheme::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(network_load_balancer::Scheme::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "SCHEME_UNSPECIFIED" => {
+                        Ok(network_load_balancer::Scheme::Unspecified)
+                    }
+                    "INTERNET_FACING" => {
+                        Ok(network_load_balancer::Scheme::InternetFacing)
+                    }
+                    "INTERNAL" => Ok(network_load_balancer::Scheme::Internal),
+                    _ => Ok(network_load_balancer::Scheme::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for network_load_balancer::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Provisioning => "PROVISIONING",
+            Self::Active => "ACTIVE",
+            Self::Degraded => "DEGRADED",
+            Self::Failed => "FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for network_load_balancer::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "PROVISIONING",
+            "ACTIVE",
+            "DEGRADED",
+            "FAILED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = network_load_balancer::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(network_load_balancer::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(network_load_balancer::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(network_load_balancer::State::Unspecified),
+                    "PROVISIONING" => Ok(network_load_balancer::State::Provisioning),
+                    "ACTIVE" => Ok(network_load_balancer::State::Active),
+                    "DEGRADED" => Ok(network_load_balancer::State::Degraded),
+                    "FAILED" => Ok(network_load_balancer::State::Failed),
+                    _ => Ok(network_load_balancer::State::default()),
                 }
             }
         }
@@ -28033,164 +28040,6 @@ impl<'de> serde::Deserialize<'de> for UpdateListenerRequest {
             )
     }
 }
-impl serde::Serialize for UpdateLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if self.load_balancer.is_some() {
-            len += 1;
-        }
-        if self.update_mask.is_some() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct(
-                "origincloud.network.v1beta1.UpdateLoadBalancerRequest",
-                len,
-            )?;
-        if let Some(v) = self.load_balancer.as_ref() {
-            struct_ser.serialize_field("loadBalancer", v)?;
-        }
-        if let Some(v) = self.update_mask.as_ref() {
-            struct_ser.serialize_field("updateMask", v)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for UpdateLoadBalancerRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "load_balancer",
-            "loadBalancer",
-            "update_mask",
-            "updateMask",
-            "request_id",
-            "requestId",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            LoadBalancer,
-            UpdateMask,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "loadBalancer" | "load_balancer" => {
-                                Ok(GeneratedField::LoadBalancer)
-                            }
-                            "updateMask" | "update_mask" => {
-                                Ok(GeneratedField::UpdateMask)
-                            }
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = UpdateLoadBalancerRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str(
-                        "struct origincloud.network.v1beta1.UpdateLoadBalancerRequest",
-                    )
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<UpdateLoadBalancerRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut load_balancer__ = None;
-                let mut update_mask__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::LoadBalancer => {
-                            if load_balancer__.is_some() {
-                                return Err(
-                                    serde::de::Error::duplicate_field("loadBalancer"),
-                                );
-                            }
-                            load_balancer__ = map_.next_value()?;
-                        }
-                        GeneratedField::UpdateMask => {
-                            if update_mask__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("updateMask"));
-                            }
-                            update_mask__ = map_.next_value()?;
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(UpdateLoadBalancerRequest {
-                    load_balancer: load_balancer__,
-                    update_mask: update_mask__,
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.UpdateLoadBalancerRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for UpdateNatGatewayRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -28500,6 +28349,164 @@ impl<'de> serde::Deserialize<'de> for UpdateNetworkInterfaceRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.UpdateNetworkInterfaceRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for UpdateNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.network_load_balancer.is_some() {
+            len += 1;
+        }
+        if self.update_mask.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.UpdateNetworkLoadBalancerRequest",
+                len,
+            )?;
+        if let Some(v) = self.network_load_balancer.as_ref() {
+            struct_ser.serialize_field("networkLoadBalancer", v)?;
+        }
+        if let Some(v) = self.update_mask.as_ref() {
+            struct_ser.serialize_field("updateMask", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdateNetworkLoadBalancerRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "network_load_balancer",
+            "networkLoadBalancer",
+            "update_mask",
+            "updateMask",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            NetworkLoadBalancer,
+            UpdateMask,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "networkLoadBalancer" | "network_load_balancer" => {
+                                Ok(GeneratedField::NetworkLoadBalancer)
+                            }
+                            "updateMask" | "update_mask" => {
+                                Ok(GeneratedField::UpdateMask)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdateNetworkLoadBalancerRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.UpdateNetworkLoadBalancerRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<UpdateNetworkLoadBalancerRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut network_load_balancer__ = None;
+                let mut update_mask__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::NetworkLoadBalancer => {
+                            if network_load_balancer__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("networkLoadBalancer"),
+                                );
+                            }
+                            network_load_balancer__ = map_.next_value()?;
+                        }
+                        GeneratedField::UpdateMask => {
+                            if update_mask__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateMask"));
+                            }
+                            update_mask__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(UpdateNetworkLoadBalancerRequest {
+                    network_load_balancer: network_load_balancer__,
+                    update_mask: update_mask__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.UpdateNetworkLoadBalancerRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -31214,7 +31221,7 @@ impl serde::Serialize for ZonalPart {
             struct_ser.serialize_field("address", &self.address)?;
         }
         if self.state != 0 {
-            let v = load_balancer::State::try_from(self.state)
+            let v = network_load_balancer::State::try_from(self.state)
                 .map_err(|_| serde::ser::Error::custom(
                     format!("Invalid variant {}", self.state),
                 ))?;
@@ -31327,7 +31334,7 @@ impl<'de> serde::Deserialize<'de> for ZonalPart {
                                 return Err(serde::de::Error::duplicate_field("state"));
                             }
                             state__ = Some(
-                                map_.next_value::<load_balancer::State>()? as i32,
+                                map_.next_value::<network_load_balancer::State>()? as i32,
                             );
                         }
                         GeneratedField::__SkipField__ => {
@@ -32761,454 +32768,6 @@ impl InternetGatewayClient {
         )
     }
 }
-/// Calls `LoadBalancerService`.
-///
-/// Network load balancers: a stable address in front of the network
-/// interfaces of target groups, spreading TCP and UDP connections across
-/// them. A load balancer is regional and has a zonal part in each zone it is
-/// enabled in, each with its own address in a subnet of that zone. Packets
-/// are forwarded, never terminated, so targets see the client's own address.
-#[derive(Clone, Debug)]
-pub struct LoadBalancerClient {
-    service: ::origincloud_core::Service,
-}
-impl LoadBalancerClient {
-    /// Returns a client of `LoadBalancerService` that sends its calls through `client`.
-    pub fn new(client: &::origincloud_core::Client) -> Self {
-        Self {
-            service: client.service("network", true),
-        }
-    }
-    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
-    pub fn service(&self) -> &::origincloud_core::Service {
-        &self.service
-    }
-    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
-    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
-        Self {
-            service: self.service.with_options(options),
-        }
-    }
-    /// Returns a load balancer.
-    pub async fn get_load_balancer(
-        &self,
-        mut request: GetLoadBalancerRequest,
-    ) -> ::core::result::Result<LoadBalancer, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
-        self.service.call(call).await
-    }
-    /// Lists the load balancers in a region, oldest first.
-    pub async fn list_load_balancers(
-        &self,
-        mut request: ListLoadBalancersRequest,
-    ) -> ::core::result::Result<ListLoadBalancersResponse, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/loadBalancers"),
-            )
-            .with_query(query)
-            .idempotent();
-        self.service.call(call).await
-    }
-    /// Returns everything [`list_load_balancers`](Self::list_load_balancers) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
-    pub fn all_load_balancers(
-        &self,
-        request: ListLoadBalancersRequest,
-    ) -> ::origincloud_core::Pages<LoadBalancer> {
-        let client = self.clone();
-        ::origincloud_core::Pages::new(
-            request,
-            move |request: ListLoadBalancersRequest| {
-                let client = client.clone();
-                async move {
-                    let page = client.list_load_balancers(request).await?;
-                    Ok((page.load_balancers, page.next_page_token))
-                }
-            },
-            |request: &mut ListLoadBalancersRequest, token: ::std::string::String| {
-                request.page_token = token;
-            },
-        )
-    }
-    /// Creates a load balancer with a zonal part in each zone named. An
-    /// internet-facing part holds the Floating IP it names until the load
-    /// balancer is deleted: refused with `FAILED_PRECONDITION` when the
-    /// address is associated with a network interface or held by a NAT
-    /// gateway, a VPN connection or another load balancer. An internal part
-    /// takes an address of its subnet. Refused with `INVALID_ARGUMENT` naming
-    /// the field for a value out of its range, and once the project's or
-    /// organization's `max_load_balancers` quota is used up, 10 by default.
-    /// The operation is done once the change is recorded; the load balancer is
-    /// `load_balancer::State::Provisioning` until it serves.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`LoadBalancer`] once the change is done.
-    pub async fn create_load_balancer(
-        &self,
-        mut request: CreateLoadBalancerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<LoadBalancer>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request
-                .load_balancer
-                .as_ref()
-                .unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "loadBalancer"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/loadBalancers"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.LoadBalancer",
-            ),
-        )
-    }
-    /// Changes a load balancer's tags. Its scheme and zonal parts never
-    /// change. The operation is done once the change is recorded.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`LoadBalancer`] once the change is done.
-    pub async fn update_load_balancer(
-        &self,
-        mut request: UpdateLoadBalancerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<LoadBalancer>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self
-            .service
-            .relative_name(
-                "loadBalancer.name",
-                request.load_balancer.as_ref().map_or("", |m| m.name.as_str()),
-                &["network"],
-            )?;
-        let p0 = ::origincloud_core::path_value(
-            "loadBalancer.name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*",
-        )?;
-        if let Some(m) = request.load_balancer.as_mut() {
-            m.name = n0;
-        }
-        let body = ::origincloud_core::json_body(
-            request
-                .load_balancer
-                .as_ref()
-                .unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(
-            &request,
-            &["loadBalancer.name", "loadBalancer"],
-        )?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::PATCH,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.LoadBalancer",
-            ),
-        )
-    }
-    /// Deletes a load balancer with its listeners. Its Floating IPs stay
-    /// allocated, free to hold again; an internal part's address goes back to
-    /// its subnet. The operation is done once the change is recorded.
-    ///
-    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
-    pub async fn delete_load_balancer(
-        &self,
-        mut request: DeleteLoadBalancerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "google.protobuf.Empty",
-            ),
-        )
-    }
-}
-/// Calls `ListenerService`.
-///
-/// Listeners: the protocols and ports a load balancer accepts connections
-/// on, each forwarded to a target group.
-#[derive(Clone, Debug)]
-pub struct ListenerClient {
-    service: ::origincloud_core::Service,
-}
-impl ListenerClient {
-    /// Returns a client of `ListenerService` that sends its calls through `client`.
-    pub fn new(client: &::origincloud_core::Client) -> Self {
-        Self {
-            service: client.service("network", true),
-        }
-    }
-    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
-    pub fn service(&self) -> &::origincloud_core::Service {
-        &self.service
-    }
-    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
-    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
-        Self {
-            service: self.service.with_options(options),
-        }
-    }
-    /// Returns a listener.
-    pub async fn get_listener(
-        &self,
-        mut request: GetListenerRequest,
-    ) -> ::core::result::Result<Listener, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*/listeners/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
-        self.service.call(call).await
-    }
-    /// Lists a load balancer's listeners, oldest first.
-    pub async fn list_listeners(
-        &self,
-        mut request: ListListenersRequest,
-    ) -> ::core::result::Result<ListListenersResponse, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "parent",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*",
-        )?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/listeners"),
-            )
-            .with_query(query)
-            .idempotent();
-        self.service.call(call).await
-    }
-    /// Returns everything [`list_listeners`](Self::list_listeners) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
-    pub fn all_listeners(
-        &self,
-        request: ListListenersRequest,
-    ) -> ::origincloud_core::Pages<Listener> {
-        let client = self.clone();
-        ::origincloud_core::Pages::new(
-            request,
-            move |request: ListListenersRequest| {
-                let client = client.clone();
-                async move {
-                    let page = client.list_listeners(request).await?;
-                    Ok((page.listeners, page.next_page_token))
-                }
-            },
-            |request: &mut ListListenersRequest, token: ::std::string::String| {
-                request.page_token = token;
-            },
-        )
-    }
-    /// Creates a listener. Its target group has to be in the load balancer's
-    /// VPC and of the listener's protocol. A second listener on the same
-    /// protocol and port is refused with `FAILED_PRECONDITION`. A load
-    /// balancer holds at most 10 listeners by default, as the
-    /// `max_listeners_per_load_balancer` quota sets; more are refused with
-    /// `INVALID_ARGUMENT`. The operation is done once the change is recorded.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Listener`] once the change is done.
-    pub async fn create_listener(
-        &self,
-        mut request: CreateListenerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<Listener>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "parent",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*",
-        )?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request.listener.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "listener"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/listeners"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.Listener",
-            ),
-        )
-    }
-    /// Changes a listener's target group and tags; its protocol and port
-    /// never change. The new target group has to be in the load balancer's
-    /// VPC and of the listener's protocol. The operation is done once the
-    /// change is recorded.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Listener`] once the change is done.
-    pub async fn update_listener(
-        &self,
-        mut request: UpdateListenerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<Listener>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self
-            .service
-            .relative_name(
-                "listener.name",
-                request.listener.as_ref().map_or("", |m| m.name.as_str()),
-                &["network"],
-            )?;
-        let p0 = ::origincloud_core::path_value(
-            "listener.name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*/listeners/*",
-        )?;
-        if let Some(m) = request.listener.as_mut() {
-            m.name = n0;
-        }
-        let body = ::origincloud_core::json_body(
-            request.listener.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["listener.name", "listener"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::PATCH,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.Listener",
-            ),
-        )
-    }
-    /// Deletes a listener. The operation is done once the change is recorded.
-    ///
-    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
-    pub async fn delete_listener(
-        &self,
-        mut request: DeleteListenerRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "name",
-            &n0,
-            "projects/*/regions/*/loadBalancers/*/listeners/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "google.protobuf.Empty",
-            ),
-        )
-    }
-}
 /// Calls `NatGatewayService`.
 ///
 /// NAT gateways: shared IPv4 egress for instances without a floating IP of
@@ -33635,6 +33194,461 @@ impl NetworkInterfaceClient {
             "name",
             &n0,
             "projects/*/zones/*/networkInterfaces/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
+        )
+    }
+}
+/// Calls `NetworkLoadBalancerService`.
+///
+/// Network load balancers: a stable address in front of the network interfaces
+/// of target groups, spreading TCP and UDP connections across them. A network
+/// load balancer is regional and has a zonal part in each zone it is enabled in,
+/// each with its own address in a subnet of that zone. Packets are forwarded,
+/// never terminated, so targets see the client's own address.
+#[derive(Clone, Debug)]
+pub struct NetworkLoadBalancerClient {
+    service: ::origincloud_core::Service,
+}
+impl NetworkLoadBalancerClient {
+    /// Returns a client of `NetworkLoadBalancerService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("network", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a network load balancer.
+    pub async fn get_network_load_balancer(
+        &self,
+        mut request: GetNetworkLoadBalancerRequest,
+    ) -> ::core::result::Result<NetworkLoadBalancer, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists the network load balancers in a region, oldest first.
+    pub async fn list_network_load_balancers(
+        &self,
+        mut request: ListNetworkLoadBalancersRequest,
+    ) -> ::core::result::Result<
+        ListNetworkLoadBalancersResponse,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/networkLoadBalancers"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_network_load_balancers`](Self::list_network_load_balancers) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_network_load_balancers(
+        &self,
+        request: ListNetworkLoadBalancersRequest,
+    ) -> ::origincloud_core::Pages<NetworkLoadBalancer> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListNetworkLoadBalancersRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_network_load_balancers(request).await?;
+                    Ok((page.network_load_balancers, page.next_page_token))
+                }
+            },
+            |
+                request: &mut ListNetworkLoadBalancersRequest,
+                token: ::std::string::String|
+            request.page_token = token,
+        )
+    }
+    /// Creates a network load balancer with a zonal part in each zone named. An
+    /// internet-facing part holds the Floating IP it names until the network load
+    /// balancer is deleted: refused with `FAILED_PRECONDITION` when the address is
+    /// associated with a network interface or held by a NAT gateway, a VPN
+    /// connection or another network load balancer. An internal part takes an
+    /// address of its subnet. Refused with `INVALID_ARGUMENT` naming the field for
+    /// a value out of its range, and once the project's or organization's
+    /// `max_load_balancers` quota is used up, 10 by default. The operation is done
+    /// once the change is recorded; the network load balancer is `network_load_balancer::State::Provisioning`
+    /// until it serves.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NetworkLoadBalancer`] once the change is done.
+    pub async fn create_network_load_balancer(
+        &self,
+        mut request: CreateNetworkLoadBalancerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NetworkLoadBalancer>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request
+                .network_load_balancer
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["parent", "networkLoadBalancer"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/networkLoadBalancers"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.NetworkLoadBalancer",
+            ),
+        )
+    }
+    /// Changes a network load balancer's tags. Its scheme and zonal parts never
+    /// change. The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NetworkLoadBalancer`] once the change is done.
+    pub async fn update_network_load_balancer(
+        &self,
+        mut request: UpdateNetworkLoadBalancerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NetworkLoadBalancer>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self
+            .service
+            .relative_name(
+                "networkLoadBalancer.name",
+                request.network_load_balancer.as_ref().map_or("", |m| m.name.as_str()),
+                &["network"],
+            )?;
+        let p0 = ::origincloud_core::path_value(
+            "networkLoadBalancer.name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        if let Some(m) = request.network_load_balancer.as_mut() {
+            m.name = n0;
+        }
+        let body = ::origincloud_core::json_body(
+            request
+                .network_load_balancer
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["networkLoadBalancer.name", "networkLoadBalancer"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::PATCH,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.NetworkLoadBalancer",
+            ),
+        )
+    }
+    /// Deletes a network load balancer with its listeners. Its Floating IPs stay
+    /// allocated, free to hold again; an internal part's address goes back to
+    /// its subnet. The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_network_load_balancer(
+        &self,
+        mut request: DeleteNetworkLoadBalancerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
+        )
+    }
+}
+/// Calls `ListenerService`.
+///
+/// Listeners: the protocols and ports a network load balancer accepts
+/// connections on, each forwarded to a target group.
+#[derive(Clone, Debug)]
+pub struct ListenerClient {
+    service: ::origincloud_core::Service,
+}
+impl ListenerClient {
+    /// Returns a client of `ListenerService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("network", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a listener.
+    pub async fn get_listener(
+        &self,
+        mut request: GetListenerRequest,
+    ) -> ::core::result::Result<Listener, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*/listeners/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists a network load balancer's listeners, oldest first.
+    pub async fn list_listeners(
+        &self,
+        mut request: ListListenersRequest,
+    ) -> ::core::result::Result<ListListenersResponse, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/listeners"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_listeners`](Self::list_listeners) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_listeners(
+        &self,
+        request: ListListenersRequest,
+    ) -> ::origincloud_core::Pages<Listener> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListListenersRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_listeners(request).await?;
+                    Ok((page.listeners, page.next_page_token))
+                }
+            },
+            |request: &mut ListListenersRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
+    }
+    /// Creates a listener. Its target group has to be in the network load
+    /// balancer's VPC and of the listener's protocol. A second listener on the
+    /// same protocol and port is refused with `FAILED_PRECONDITION`. A network
+    /// load balancer holds at most 10 listeners by default, as the
+    /// `max_listeners_per_load_balancer` quota sets; more are refused with
+    /// `INVALID_ARGUMENT`. The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Listener`] once the change is done.
+    pub async fn create_listener(
+        &self,
+        mut request: CreateListenerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<Listener>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request.listener.as_ref().unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(&request, &["parent", "listener"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/listeners"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.Listener",
+            ),
+        )
+    }
+    /// Changes a listener's target group and tags; its protocol and port
+    /// never change. The new target group has to be in the network load balancer's
+    /// VPC and of the listener's protocol. The operation is done once the
+    /// change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Listener`] once the change is done.
+    pub async fn update_listener(
+        &self,
+        mut request: UpdateListenerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<Listener>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self
+            .service
+            .relative_name(
+                "listener.name",
+                request.listener.as_ref().map_or("", |m| m.name.as_str()),
+                &["network"],
+            )?;
+        let p0 = ::origincloud_core::path_value(
+            "listener.name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*/listeners/*",
+        )?;
+        if let Some(m) = request.listener.as_mut() {
+            m.name = n0;
+        }
+        let body = ::origincloud_core::json_body(
+            request.listener.as_ref().unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(&request, &["listener.name", "listener"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::PATCH,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.Listener",
+            ),
+        )
+    }
+    /// Deletes a listener. The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_listener(
+        &self,
+        mut request: DeleteListenerRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*/listeners/*",
         )?;
         request.name = n0;
         let query = ::origincloud_core::query(&request, &["name"])?;
@@ -35659,8 +35673,8 @@ impl TargetGroupClient {
         )
     }
     /// Deletes a target group and deregisters its targets. Refused with
-    /// `FAILED_PRECONDITION` while a load balancer's listener forwards to it.
-    /// The operation is done once the change is recorded.
+    /// `FAILED_PRECONDITION` while a network load balancer's listener forwards to
+    /// it. The operation is done once the change is recorded.
     ///
     /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
     pub async fn delete_target_group(
