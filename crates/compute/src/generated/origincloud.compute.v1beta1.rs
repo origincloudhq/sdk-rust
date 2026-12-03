@@ -118,6 +118,8 @@ pub struct ListImageFamiliesResponse {
 /// A probe of a service on one of an instance's IPv4 addresses. Probes run
 /// every `interval`; a check is healthy after `healthy_threshold` probes in a
 /// row succeed and unhealthy after `unhealthy_threshold` probes in a row fail.
+/// Its `state` says whether the service answers; it never changes the
+/// instance's `health.availability`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct HealthCheck {
     /// The health check's resource name.
@@ -171,6 +173,14 @@ pub struct HealthCheck {
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "13")]
     pub creator: ::prost::alloc::string::String,
+    /// Whether the service answers.
+    #[prost(enumeration = "health_check::State", tag = "14")]
+    pub state: i32,
+    /// When the check came to `state`; empty while it is `health_check::State::NoData`.
+    #[prost(message, optional, tag = "15")]
+    pub state_change_time: ::core::option::Option<
+        ::origincloud_core::protobuf::Timestamp,
+    >,
 }
 /// Nested message and enum types in `HealthCheck`.
 pub mod health_check {
@@ -214,6 +224,56 @@ pub mod health_check {
                 "PROTOCOL_UNSPECIFIED" => Some(Self::Unspecified),
                 "TCP" => Some(Self::Tcp),
                 "HTTP" => Some(Self::Http),
+                _ => None,
+            }
+        }
+    }
+    /// Whether the service answers, as the machine the instance runs on last
+    /// reported it.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Not set.
+        Unspecified = 0,
+        /// The service passes its probes.
+        Healthy = 1,
+        /// The service fails its probes.
+        Unhealthy = 2,
+        /// No current result: the check hasn't decided since it was created,
+        /// changed or the instance started, the instance isn't running, or no
+        /// result has arrived recently enough to stand.
+        NoData = 3,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Healthy => "HEALTHY",
+                Self::Unhealthy => "UNHEALTHY",
+                Self::NoData => "NO_DATA",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "HEALTHY" => Some(Self::Healthy),
+                "UNHEALTHY" => Some(Self::Unhealthy),
+                "NO_DATA" => Some(Self::NoData),
                 _ => None,
             }
         }
@@ -1131,9 +1191,29 @@ pub struct InstanceHealth {
     /// `instance_health::Availability::NotApplicable` or `instance_health::check::Outcome::InsufficientData`, never left out.
     #[prost(message, repeated, tag = "2")]
     pub checks: ::prost::alloc::vec::Vec<instance_health::Check>,
+    /// The `HealthCheck` resources defined on the instance, oldest first, each
+    /// with its state: whether the services they probe answer. They sit beside
+    /// the platform's `checks` and never change `availability`.
+    #[prost(message, repeated, tag = "3")]
+    pub health_checks: ::prost::alloc::vec::Vec<instance_health::HealthCheckState>,
 }
 /// Nested message and enum types in `InstanceHealth`.
 pub mod instance_health {
+    /// A health check defined on the instance, and its state.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct HealthCheckState {
+        /// The health check, by its full name.
+        #[prost(string, tag = "1")]
+        pub health_check: ::prost::alloc::string::String,
+        /// Whether the service it probes answers.
+        #[prost(enumeration = "super::health_check::State", tag = "2")]
+        pub state: i32,
+        /// When it came to `state`; empty while it is `health_check::State::NoData`.
+        #[prost(message, optional, tag = "3")]
+        pub state_change_time: ::core::option::Option<
+            ::origincloud_core::protobuf::Timestamp,
+        >,
+    }
     /// One of the platform's own checks of the instance. A check you define
     /// on an instance is a `HealthCheck` resource.
     #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -5029,6 +5109,12 @@ impl serde::Serialize for HealthCheck {
         if !self.creator.is_empty() {
             len += 1;
         }
+        if self.state != 0 {
+            len += 1;
+        }
+        if self.state_change_time.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.HealthCheck", len)?;
         if !self.name.is_empty() {
@@ -5074,6 +5160,16 @@ impl serde::Serialize for HealthCheck {
         if !self.creator.is_empty() {
             struct_ser.serialize_field("creator", &self.creator)?;
         }
+        if self.state != 0 {
+            let v = health_check::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if let Some(v) = self.state_change_time.as_ref() {
+            struct_ser.serialize_field("stateChangeTime", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -5103,6 +5199,9 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
             "update_time",
             "updateTime",
             "creator",
+            "state",
+            "state_change_time",
+            "stateChangeTime",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -5119,6 +5218,8 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
             CreateTime,
             UpdateTime,
             Creator,
+            State,
+            StateChangeTime,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -5171,6 +5272,10 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
                                 Ok(GeneratedField::UpdateTime)
                             }
                             "creator" => Ok(GeneratedField::Creator),
+                            "state" => Ok(GeneratedField::State),
+                            "stateChangeTime" | "state_change_time" => {
+                                Ok(GeneratedField::StateChangeTime)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -5207,6 +5312,8 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
                 let mut create_time__ = None;
                 let mut update_time__ = None;
                 let mut creator__ = None;
+                let mut state__ = None;
+                let mut state_change_time__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -5309,6 +5416,22 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
                             }
                             creator__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(
+                                map_.next_value::<health_check::State>()? as i32,
+                            );
+                        }
+                        GeneratedField::StateChangeTime => {
+                            if state_change_time__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("stateChangeTime"),
+                                );
+                            }
+                            state_change_time__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -5328,6 +5451,8 @@ impl<'de> serde::Deserialize<'de> for HealthCheck {
                     create_time: create_time__,
                     update_time: update_time__,
                     creator: creator__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    state_change_time: state_change_time__,
                 })
             }
         }
@@ -5416,6 +5541,96 @@ impl<'de> serde::Deserialize<'de> for health_check::Protocol {
                     "TCP" => Ok(health_check::Protocol::Tcp),
                     "HTTP" => Ok(health_check::Protocol::Http),
                     _ => Ok(health_check::Protocol::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for health_check::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Healthy => "HEALTHY",
+            Self::Unhealthy => "UNHEALTHY",
+            Self::NoData => "NO_DATA",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for health_check::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "HEALTHY",
+            "UNHEALTHY",
+            "NO_DATA",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = health_check::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(health_check::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(health_check::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(health_check::State::Unspecified),
+                    "HEALTHY" => Ok(health_check::State::Healthy),
+                    "UNHEALTHY" => Ok(health_check::State::Unhealthy),
+                    "NO_DATA" => Ok(health_check::State::NoData),
+                    _ => Ok(health_check::State::default()),
                 }
             }
         }
@@ -6939,6 +7154,9 @@ impl serde::Serialize for InstanceHealth {
         if !self.checks.is_empty() {
             len += 1;
         }
+        if !self.health_checks.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.InstanceHealth", len)?;
         if self.availability != 0 {
@@ -6951,6 +7169,9 @@ impl serde::Serialize for InstanceHealth {
         if !self.checks.is_empty() {
             struct_ser.serialize_field("checks", &self.checks)?;
         }
+        if !self.health_checks.is_empty() {
+            struct_ser.serialize_field("healthChecks", &self.health_checks)?;
+        }
         struct_ser.end()
     }
 }
@@ -6960,11 +7181,17 @@ impl<'de> serde::Deserialize<'de> for InstanceHealth {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["availability", "checks"];
+        const FIELDS: &[&str] = &[
+            "availability",
+            "checks",
+            "health_checks",
+            "healthChecks",
+        ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Availability,
             Checks,
+            HealthChecks,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6994,6 +7221,9 @@ impl<'de> serde::Deserialize<'de> for InstanceHealth {
                         match value {
                             "availability" => Ok(GeneratedField::Availability),
                             "checks" => Ok(GeneratedField::Checks),
+                            "healthChecks" | "health_checks" => {
+                                Ok(GeneratedField::HealthChecks)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7019,6 +7249,7 @@ impl<'de> serde::Deserialize<'de> for InstanceHealth {
             {
                 let mut availability__ = None;
                 let mut checks__ = None;
+                let mut health_checks__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Availability => {
@@ -7037,6 +7268,14 @@ impl<'de> serde::Deserialize<'de> for InstanceHealth {
                             }
                             checks__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::HealthChecks => {
+                            if health_checks__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("healthChecks"),
+                                );
+                            }
+                            health_checks__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7045,6 +7284,7 @@ impl<'de> serde::Deserialize<'de> for InstanceHealth {
                 Ok(InstanceHealth {
                     availability: availability__.unwrap_or_default(),
                     checks: checks__.unwrap_or_default(),
+                    health_checks: health_checks__.unwrap_or_default(),
                 })
             }
         }
@@ -7618,6 +7858,171 @@ impl<'de> serde::Deserialize<'de> for instance_health::check::Outcome {
             }
         }
         deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for instance_health::HealthCheckState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.health_check.is_empty() {
+            len += 1;
+        }
+        if self.state != 0 {
+            len += 1;
+        }
+        if self.state_change_time.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.InstanceHealth.HealthCheckState",
+                len,
+            )?;
+        if !self.health_check.is_empty() {
+            struct_ser.serialize_field("healthCheck", &self.health_check)?;
+        }
+        if self.state != 0 {
+            let v = health_check::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if let Some(v) = self.state_change_time.as_ref() {
+            struct_ser.serialize_field("stateChangeTime", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for instance_health::HealthCheckState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "health_check",
+            "healthCheck",
+            "state",
+            "state_change_time",
+            "stateChangeTime",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            HealthCheck,
+            State,
+            StateChangeTime,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "healthCheck" | "health_check" => {
+                                Ok(GeneratedField::HealthCheck)
+                            }
+                            "state" => Ok(GeneratedField::State),
+                            "stateChangeTime" | "state_change_time" => {
+                                Ok(GeneratedField::StateChangeTime)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = instance_health::HealthCheckState;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.InstanceHealth.HealthCheckState",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<instance_health::HealthCheckState, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut health_check__ = None;
+                let mut state__ = None;
+                let mut state_change_time__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::HealthCheck => {
+                            if health_check__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("healthCheck"),
+                                );
+                            }
+                            health_check__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(
+                                map_.next_value::<health_check::State>()? as i32,
+                            );
+                        }
+                        GeneratedField::StateChangeTime => {
+                            if state_change_time__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("stateChangeTime"),
+                                );
+                            }
+                            state_change_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(instance_health::HealthCheckState {
+                    health_check: health_check__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    state_change_time: state_change_time__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.InstanceHealth.HealthCheckState",
+                FIELDS,
+                GeneratedVisitor,
+            )
     }
 }
 impl serde::Serialize for InstanceType {
