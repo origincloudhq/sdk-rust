@@ -400,43 +400,198 @@ pub struct TestIamPermissionsResponse {
     #[prost(string, repeated, tag = "1")]
     pub permissions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
-/// A predefined role: a named set of permissions that a role binding grants.
+/// A role: a named set of permissions that a role binding grants. A
+/// predefined role and a custom role have the same shape; only a custom
+/// role's `display_name`, `description` and `included_permissions` can be
+/// set, and only a custom role has times and an `etag`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Role {
-    /// The role's resource name, such as `roles/owner`, `roles/viewer` or
-    /// `roles/billing.administrator`. A role binding names its role by it. A
-    /// name `roles/{role}`, with no organization or project in it, is a
-    /// predefined role that Origin Cloud manages and no one can edit.
+    /// The role's resource name: `roles/{role}` for a predefined role, such
+    /// as `roles/owner` or `roles/billing.administrator`, which Origin Cloud
+    /// manages and no one can edit; `organizations/{organization}/roles/{role}`
+    /// or `projects/{project}/roles/{role}` for a custom role. A role binding
+    /// names its role by it.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
-    /// The name the console shows, such as `Owner`.
+    /// The name the console shows, such as `Owner`: at most 100 characters.
+    /// Required when a custom role is created.
     #[prost(string, tag = "3")]
     pub display_name: ::prost::alloc::string::String,
     /// What holding the role allows, what it notably doesn't, and, for a role
-    /// meant for one kind of program or service agent, who it is for.
+    /// meant for one kind of program or service agent, who it is for: at most
+    /// 1000 characters.
     #[prost(string, tag = "4")]
     pub description: ::prost::alloc::string::String,
     /// The full names of the permissions the role grants,
-    /// `//iam.origincloudapis.eu/permissions/{permission}`, in catalog order.
+    /// `//iam.origincloudapis.eu/permissions/{permission}`: a predefined role's
+    /// in catalog order, a custom role's in the order they were set. A custom
+    /// role needs at least one, each a permission ListPermissions lists, and
+    /// none twice.
     #[prost(string, repeated, tag = "5")]
     pub included_permissions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Whether the role is deleted.
+    #[prost(enumeration = "role::State", tag = "6")]
+    pub state: i32,
+    /// A custom role's version, which changes with every change to it. Given
+    /// to UpdateRole, the update is refused with `CONFLICT` unless the role is
+    /// still this version. Empty for a predefined role.
+    #[prost(string, tag = "7")]
+    pub etag: ::prost::alloc::string::String,
+    /// When the custom role was created. Unset for a predefined role.
+    #[prost(message, optional, tag = "8")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When the custom role last changed: created, updated, deleted or
+    /// undeleted. Unset for a predefined role.
+    #[prost(message, optional, tag = "9")]
+    pub update_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When the custom role was deleted. Unset unless it is `role::State::Deleted`.
+    #[prost(message, optional, tag = "10")]
+    pub delete_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When the deleted custom role is purged, 7 days after `delete_time`:
+    /// until then UndeleteRole restores it. Unset unless it is `role::State::Deleted`.
+    #[prost(message, optional, tag = "11")]
+    pub purge_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+}
+/// Nested message and enum types in `Role`.
+pub mod role {
+    /// A role's state.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Never answered.
+        Unspecified = 0,
+        /// The role can be read and changed. Every predefined role is.
+        Active = 1,
+        /// The custom role is deleted: UndeleteRole restores it before its
+        /// `purge_time`.
+        Deleted = 2,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Active => "ACTIVE",
+                Self::Deleted => "DELETED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "ACTIVE" => Some(Self::Active),
+                "DELETED" => Some(Self::Deleted),
+                _ => None,
+            }
+        }
+    }
 }
 /// The request for GetRole.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetRoleRequest {
-    /// The role to return, `roles/{role}`.
+    /// The role to return: `roles/{role}`,
+    /// `organizations/{organization}/roles/{role}` or
+    /// `projects/{project}/roles/{role}`.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
 }
-/// The request for ListRoles. The catalog is small, so it comes in one page.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct ListRolesRequest {}
+/// The request for ListRoles.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListRolesRequest {
+    /// Whose custom roles to list, `organizations/{organization}` or
+    /// `projects/{project}`. Empty lists the predefined roles.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most custom roles to return: at most 100, and 0 means 50. The
+    /// predefined roles come in one page.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+    /// Whether deleted custom roles are listed too, until their `purge_time`.
+    #[prost(bool, tag = "4")]
+    pub show_deleted: bool,
+}
 /// The response for ListRoles.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListRolesResponse {
-    /// Every predefined role, in catalog order.
+    /// The roles on this page: every predefined role in catalog order, or the
+    /// parent's custom roles, oldest first.
     #[prost(message, repeated, tag = "1")]
     pub roles: ::prost::alloc::vec::Vec<Role>,
+    /// The token for the next page; empty on the last one, and always for the
+    /// predefined roles.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateRole.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateRoleRequest {
+    /// Where to create the custom role, `organizations/{organization}` or
+    /// `projects/{project}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The role's id, the last segment of its name: a lowercase letter, then
+    /// 2 to 63 lowercase letters, digits, `_`, `.` or `-`, such as `deployer`
+    /// or `ci.read-only`.
+    #[prost(string, tag = "2")]
+    pub role_id: ::prost::alloc::string::String,
+    /// The role: its `display_name`, `included_permissions` and optionally its
+    /// `description`.
+    #[prost(message, optional, tag = "3")]
+    pub role: ::core::option::Option<Role>,
+    /// A UUID; a repeat with the same id within a day returns the role the
+    /// first request created, as it is now, instead of answering `CONFLICT`.
+    #[prost(string, tag = "4")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for UpdateRole.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateRoleRequest {
+    /// The custom role, by its name, with the fields to set, and optionally
+    /// the `etag` it must still have.
+    #[prost(message, optional, tag = "1")]
+    pub role: ::core::option::Option<Role>,
+    /// The fields to change: `display_name`, `description`,
+    /// `included_permissions`, or `*` for all three.
+    #[prost(message, optional, tag = "2")]
+    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
+    /// A UUID; a repeat with the same id within a day returns the role as it
+    /// is now, instead of changing it again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteRole.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteRoleRequest {
+    /// The custom role to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for UndeleteRole.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UndeleteRoleRequest {
+    /// The deleted custom role to restore.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id within a day returns the role as it
+    /// is now, instead of answering `CONFLICT`.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// One role granted to one member, organization-wide, in one project or on
 /// one service account, optionally only on a list of resources there. Only
@@ -459,8 +614,12 @@ pub struct RoleBinding {
     /// user by email address: see CreateRoleBinding.
     #[prost(string, tag = "3")]
     pub member: ::prost::alloc::string::String,
-    /// The full name of the role granted,
-    /// `//iam.origincloudapis.eu/roles/{role}`.
+    /// The full name of the role granted: a built-in role,
+    /// `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the
+    /// organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`,
+    /// or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`.
+    /// An organization's role binds anywhere in it, a project's only in that
+    /// project.
     #[prost(string, tag = "4")]
     pub role: ::prost::alloc::string::String,
     /// The full name of the project the binding is limited to, one of the
@@ -1879,6 +2038,168 @@ impl<'de> serde::Deserialize<'de> for CreateRoleBindingRequest {
             )
     }
 }
+impl serde::Serialize for CreateRoleRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if !self.role_id.is_empty() {
+            len += 1;
+        }
+        if self.role.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.CreateRoleRequest", len)?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if !self.role_id.is_empty() {
+            struct_ser.serialize_field("roleId", &self.role_id)?;
+        }
+        if let Some(v) = self.role.as_ref() {
+            struct_ser.serialize_field("role", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateRoleRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "role_id",
+            "roleId",
+            "role",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            RoleId,
+            Role,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "roleId" | "role_id" => Ok(GeneratedField::RoleId),
+                            "role" => Ok(GeneratedField::Role),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateRoleRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.CreateRoleRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<CreateRoleRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut role_id__ = None;
+                let mut role__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RoleId => {
+                            if role_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("roleId"));
+                            }
+                            role_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Role => {
+                            if role__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("role"));
+                            }
+                            role__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateRoleRequest {
+                    parent: parent__.unwrap_or_default(),
+                    role_id: role_id__.unwrap_or_default(),
+                    role: role__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.CreateRoleRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for CreateServiceAccountKeyRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2421,6 +2742,113 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleBindingRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.iam.v1beta1.DeleteRoleBindingRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for DeleteRoleRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.DeleteRoleRequest", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteRoleRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.DeleteRoleRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<DeleteRoleRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteRoleRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.DeleteRoleRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -5123,9 +5551,33 @@ impl serde::Serialize for ListRolesRequest {
         S: serde::Serializer,
     {
         use serde::ser::SerializeStruct;
-        let len = 0;
-        let struct_ser = serializer
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        if self.show_deleted {
+            len += 1;
+        }
+        let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.ListRolesRequest", len)?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        if self.show_deleted {
+            struct_ser.serialize_field("showDeleted", &self.show_deleted)?;
+        }
         struct_ser.end()
     }
 }
@@ -5135,9 +5587,21 @@ impl<'de> serde::Deserialize<'de> for ListRolesRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &[];
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+            "show_deleted",
+            "showDeleted",
+        ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            ShowDeleted,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -5164,7 +5628,15 @@ impl<'de> serde::Deserialize<'de> for ListRolesRequest {
                     where
                         E: serde::de::Error,
                     {
-                        Ok(GeneratedField::__SkipField__)
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            "showDeleted" | "show_deleted" => {
+                                Ok(GeneratedField::ShowDeleted)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
                     }
                 }
                 deserializer.deserialize_identifier(GeneratedVisitor)
@@ -5186,10 +5658,53 @@ impl<'de> serde::Deserialize<'de> for ListRolesRequest {
             where
                 V: serde::de::MapAccess<'de>,
             {
-                while map_.next_key::<GeneratedField>()?.is_some() {
-                    let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                let mut show_deleted__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ShowDeleted => {
+                            if show_deleted__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("showDeleted"),
+                                );
+                            }
+                            show_deleted__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
                 }
-                Ok(ListRolesRequest {})
+                Ok(ListRolesRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                    show_deleted: show_deleted__.unwrap_or_default(),
+                })
             }
         }
         deserializer
@@ -5211,10 +5726,16 @@ impl serde::Serialize for ListRolesResponse {
         if !self.roles.is_empty() {
             len += 1;
         }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.ListRolesResponse", len)?;
         if !self.roles.is_empty() {
             struct_ser.serialize_field("roles", &self.roles)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
         }
         struct_ser.end()
     }
@@ -5225,10 +5746,11 @@ impl<'de> serde::Deserialize<'de> for ListRolesResponse {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["roles"];
+        const FIELDS: &[&str] = &["roles", "next_page_token", "nextPageToken"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Roles,
+            NextPageToken,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -5257,6 +5779,9 @@ impl<'de> serde::Deserialize<'de> for ListRolesResponse {
                     {
                         match value {
                             "roles" => Ok(GeneratedField::Roles),
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -5281,6 +5806,7 @@ impl<'de> serde::Deserialize<'de> for ListRolesResponse {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut roles__ = None;
+                let mut next_page_token__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Roles => {
@@ -5289,6 +5815,14 @@ impl<'de> serde::Deserialize<'de> for ListRolesResponse {
                             }
                             roles__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -5296,6 +5830,7 @@ impl<'de> serde::Deserialize<'de> for ListRolesResponse {
                 }
                 Ok(ListRolesResponse {
                     roles: roles__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
                 })
             }
         }
@@ -6292,6 +6827,24 @@ impl serde::Serialize for Role {
         if !self.included_permissions.is_empty() {
             len += 1;
         }
+        if self.state != 0 {
+            len += 1;
+        }
+        if !self.etag.is_empty() {
+            len += 1;
+        }
+        if self.create_time.is_some() {
+            len += 1;
+        }
+        if self.update_time.is_some() {
+            len += 1;
+        }
+        if self.delete_time.is_some() {
+            len += 1;
+        }
+        if self.purge_time.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.Role", len)?;
         if !self.name.is_empty() {
@@ -6306,6 +6859,28 @@ impl serde::Serialize for Role {
         if !self.included_permissions.is_empty() {
             struct_ser
                 .serialize_field("includedPermissions", &self.included_permissions)?;
+        }
+        if self.state != 0 {
+            let v = role::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if !self.etag.is_empty() {
+            struct_ser.serialize_field("etag", &self.etag)?;
+        }
+        if let Some(v) = self.create_time.as_ref() {
+            struct_ser.serialize_field("createTime", v)?;
+        }
+        if let Some(v) = self.update_time.as_ref() {
+            struct_ser.serialize_field("updateTime", v)?;
+        }
+        if let Some(v) = self.delete_time.as_ref() {
+            struct_ser.serialize_field("deleteTime", v)?;
+        }
+        if let Some(v) = self.purge_time.as_ref() {
+            struct_ser.serialize_field("purgeTime", v)?;
         }
         struct_ser.end()
     }
@@ -6323,6 +6898,16 @@ impl<'de> serde::Deserialize<'de> for Role {
             "description",
             "included_permissions",
             "includedPermissions",
+            "state",
+            "etag",
+            "create_time",
+            "createTime",
+            "update_time",
+            "updateTime",
+            "delete_time",
+            "deleteTime",
+            "purge_time",
+            "purgeTime",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -6330,6 +6915,12 @@ impl<'de> serde::Deserialize<'de> for Role {
             DisplayName,
             Description,
             IncludedPermissions,
+            State,
+            Etag,
+            CreateTime,
+            UpdateTime,
+            DeleteTime,
+            PurgeTime,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6365,6 +6956,18 @@ impl<'de> serde::Deserialize<'de> for Role {
                             "includedPermissions" | "included_permissions" => {
                                 Ok(GeneratedField::IncludedPermissions)
                             }
+                            "state" => Ok(GeneratedField::State),
+                            "etag" => Ok(GeneratedField::Etag),
+                            "createTime" | "create_time" => {
+                                Ok(GeneratedField::CreateTime)
+                            }
+                            "updateTime" | "update_time" => {
+                                Ok(GeneratedField::UpdateTime)
+                            }
+                            "deleteTime" | "delete_time" => {
+                                Ok(GeneratedField::DeleteTime)
+                            }
+                            "purgeTime" | "purge_time" => Ok(GeneratedField::PurgeTime),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -6389,6 +6992,12 @@ impl<'de> serde::Deserialize<'de> for Role {
                 let mut display_name__ = None;
                 let mut description__ = None;
                 let mut included_permissions__ = None;
+                let mut state__ = None;
+                let mut etag__ = None;
+                let mut create_time__ = None;
+                let mut update_time__ = None;
+                let mut delete_time__ = None;
+                let mut purge_time__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -6421,6 +7030,42 @@ impl<'de> serde::Deserialize<'de> for Role {
                             }
                             included_permissions__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value::<role::State>()? as i32);
+                        }
+                        GeneratedField::Etag => {
+                            if etag__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("etag"));
+                            }
+                            etag__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CreateTime => {
+                            if create_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createTime"));
+                            }
+                            create_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::UpdateTime => {
+                            if update_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateTime"));
+                            }
+                            update_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::DeleteTime => {
+                            if delete_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deleteTime"));
+                            }
+                            delete_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::PurgeTime => {
+                            if purge_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("purgeTime"));
+                            }
+                            purge_time__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -6431,11 +7076,94 @@ impl<'de> serde::Deserialize<'de> for Role {
                     display_name: display_name__.unwrap_or_default(),
                     description: description__.unwrap_or_default(),
                     included_permissions: included_permissions__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    etag: etag__.unwrap_or_default(),
+                    create_time: create_time__,
+                    update_time: update_time__,
+                    delete_time: delete_time__,
+                    purge_time: purge_time__,
                 })
             }
         }
         deserializer
             .deserialize_struct("origincloud.iam.v1beta1.Role", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for role::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Active => "ACTIVE",
+            Self::Deleted => "DELETED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for role::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["STATE_UNSPECIFIED", "ACTIVE", "DELETED"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = role::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(role::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(role::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(role::State::Unspecified),
+                    "ACTIVE" => Ok(role::State::Active),
+                    "DELETED" => Ok(role::State::Deleted),
+                    _ => Ok(role::State::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for RoleBinding {
@@ -7887,6 +8615,129 @@ impl<'de> serde::Deserialize<'de> for TestIamPermissionsResponse {
             )
     }
 }
+impl serde::Serialize for UndeleteRoleRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.UndeleteRoleRequest", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UndeleteRoleRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UndeleteRoleRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.UndeleteRoleRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<UndeleteRoleRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(UndeleteRoleRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.UndeleteRoleRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for UpdateRoleBindingRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -8035,6 +8886,153 @@ impl<'de> serde::Deserialize<'de> for UpdateRoleBindingRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.iam.v1beta1.UpdateRoleBindingRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for UpdateRoleRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.role.is_some() {
+            len += 1;
+        }
+        if self.update_mask.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.UpdateRoleRequest", len)?;
+        if let Some(v) = self.role.as_ref() {
+            struct_ser.serialize_field("role", v)?;
+        }
+        if let Some(v) = self.update_mask.as_ref() {
+            struct_ser.serialize_field("updateMask", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdateRoleRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "role",
+            "update_mask",
+            "updateMask",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Role,
+            UpdateMask,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "role" => Ok(GeneratedField::Role),
+                            "updateMask" | "update_mask" => {
+                                Ok(GeneratedField::UpdateMask)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdateRoleRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.UpdateRoleRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<UpdateRoleRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut role__ = None;
+                let mut update_mask__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Role => {
+                            if role__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("role"));
+                            }
+                            role__ = map_.next_value()?;
+                        }
+                        GeneratedField::UpdateMask => {
+                            if update_mask__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateMask"));
+                            }
+                            update_mask__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(UpdateRoleRequest {
+                    role: role__,
+                    update_mask: update_mask__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.UpdateRoleRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -8592,17 +9590,19 @@ impl PermissionClient {
 }
 /// Calls `RoleService`.
 ///
-/// The catalog of predefined roles. A role is a named set of permissions; a
-/// role binding grants one to a principal in an organization or in one of
-/// its projects. The same for every caller: any authenticated caller can
-/// read it, and no permission is needed.
+/// Roles: named sets of permissions that a role binding grants.
 ///
 /// A role's name says who manages it. A predefined role is named
 /// `roles/{role}`, with no organization or project in its name: Origin Cloud
-/// manages it, it changes with the platform, and no one can edit it. A role
-/// whose name starts with an organization or a project,
+/// manages it, it changes with the platform, and no one can edit it. Any
+/// authenticated caller can read the predefined roles, and no permission is
+/// needed. A role whose name starts with an organization or a project,
 /// `organizations/{organization}/roles/{role}` or
-/// `projects/{project}/roles/{role}`, is a custom role, the customer's own.
+/// `projects/{project}/roles/{role}`, is a custom role, the customer's own:
+/// created, changed, deleted and undeleted here, and read with
+/// `iam.role.get` and `iam.role.list` on its organization or project. A
+/// project's custom roles are visible only from that project. A custom role
+/// can't be bound yet.
 #[derive(Clone, Debug)]
 pub struct RoleClient {
     service: ::origincloud_core::Service,
@@ -8624,36 +9624,440 @@ impl RoleClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns a role.
+    /// Returns a role: a predefined one, or a custom one, deleted or not,
+    /// until its `purge_time`. A custom role needs `iam.role.get` on its
+    /// organization or project; a predefined role needs no permission.
     pub async fn get_role(
         &self,
         mut request: GetRoleRequest,
     ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value("name", &n0, "roles/*")?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "organizations/*/roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "roles/*",
+                                "organizations/*/roles/*",
+                                "projects/*/roles/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
-    /// Lists every predefined role, in catalog order. Each is named
-    /// `roles/{role}`: Origin Cloud manages it, and no one can edit it.
+    /// Lists roles. Without a `parent`, every predefined role in catalog
+    /// order, in one page, needing no permission. With an organization or a
+    /// project as `parent`, that parent's custom roles, oldest first, a page at
+    /// a time; a deleted one only when `show_deleted` is set. Needs
+    /// `iam.role.list` on the parent.
     pub async fn list_roles(
         &self,
-        request: ListRolesRequest,
+        mut request: ListRolesRequest,
     ) -> ::core::result::Result<ListRolesResponse, ::origincloud_core::Error> {
-        let query = ::origincloud_core::query(&request, &[])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                ::std::string::String::from("/v1beta1/roles"),
-            )
-            .with_query(query)
-            .idempotent();
+        let name = self
+            .service
+            .relative_name("parent", &request.parent, &["resourcemanager"])?;
+        request.parent = name;
+        let call = if request.parent.is_empty() {
+            let query = ::origincloud_core::query(&request, &[])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    ::std::string::String::from("/v1beta1/roles"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/roles"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/roles"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_roles`](Self::list_roles) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_roles(
+        &self,
+        request: ListRolesRequest,
+    ) -> ::origincloud_core::Pages<Role> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListRolesRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_roles(request).await?;
+                    Ok((page.roles, page.next_page_token))
+                }
+            },
+            |request: &mut ListRolesRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
+    }
+    /// Creates a custom role in an organization or a project, under the id
+    /// `role_id`. Refused with `CONFLICT` when the parent has a role of that
+    /// id, a deleted one within its 7 days included, and with `BAD_REQUEST`
+    /// (field `quota`) when the parent already has 300 custom roles, deleted
+    /// ones within their 7 days included. Needs `iam.role.create` on the
+    /// parent.
+    pub async fn create_role(
+        &self,
+        mut request: CreateRoleRequest,
+    ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let name = self
+            .service
+            .relative_name("parent", &request.parent, &["resourcemanager"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.role.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "role"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/roles"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.role.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "role"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/roles"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
+        self.service.call(call).await
+    }
+    /// Changes a custom role's `display_name`, `description` or
+    /// `included_permissions`, as `update_mask` names them. With an `etag`,
+    /// refused with `CONFLICT` unless it is the role's current one. A deleted
+    /// role is refused with `CONFLICT`: undelete it first. A predefined role is
+    /// refused with `CONFLICT`. Needs `iam.role.update` on the role's parent,
+    /// and every permission it adds held there by the caller (org-wide for an
+    /// organization's role, in the project or org-wide for a project's);
+    /// otherwise refused with `FORBIDDEN` naming the ones missing.
+    /// Removing permissions, or changing only the display name or the
+    /// description, needs nothing more.
+    pub async fn update_role(
+        &self,
+        mut request: UpdateRoleRequest,
+    ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let name = self
+            .service
+            .relative_name(
+                "role.name",
+                request.role.as_ref().map_or("", |m| m.name.as_str()),
+                &["iam"],
+            )?;
+        if let Some(m) = request.role.as_mut() {
+            m.name = name;
+        }
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "role.name",
+            request.role.as_ref().map_or("", |m| m.name.as_str()),
+            "organizations/*/roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.role.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["role.name", "role"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::PATCH,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "role.name",
+            request.role.as_ref().map_or("", |m| m.name.as_str()),
+            "projects/*/roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.role.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["role.name", "role"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::PATCH,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "role.name",
+            request.role.as_ref().map_or("", |m| m.name.as_str()),
+            "roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.role.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["role.name", "role"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::PATCH,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "role.name",
+                            request.role.as_ref().map_or("", |m| m.name.as_str()),
+                            &[
+                                "organizations/*/roles/*",
+                                "projects/*/roles/*",
+                                "roles/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
+        self.service.call(call).await
+    }
+    /// Deletes a custom role: it becomes `role::State::Deleted` at once, with a
+    /// `purge_time` 7 days later. Until then UndeleteRole restores it, its id
+    /// can't be used again, and it still counts against its parent's 300.
+    /// After it, the role is gone. Deleting a deleted role succeeds and changes
+    /// nothing. A predefined role is refused with `CONFLICT`. Needs
+    /// `iam.role.delete` on the role's parent.
+    pub async fn delete_role(
+        &self,
+        mut request: DeleteRoleRequest,
+    ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "organizations/*/roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "roles/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/roles/*",
+                                "projects/*/roles/*",
+                                "roles/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
+        self.service.call(call).await
+    }
+    /// Restores a deleted custom role before its `purge_time`: it becomes
+    /// `role::State::Active` again, as it was. Refused with `CONFLICT` for a role that isn't
+    /// deleted and for a predefined role. Needs `iam.role.undelete` on the
+    /// role's parent, which `iam.role.delete` doesn't include, and every
+    /// permission the role carries held there by the caller, as UpdateRole
+    /// needs of the ones it adds; otherwise refused with `FORBIDDEN`.
+    pub async fn undelete_role(
+        &self,
+        mut request: UndeleteRoleRequest,
+    ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "organizations/*/roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(&request)?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}:undelete"),
+                )
+                .with_body(body)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(&request)?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}:undelete"),
+                )
+                .with_body(body)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "roles/*",
+        ) {
+            let body = ::origincloud_core::json_body(&request)?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}:undelete"),
+                )
+                .with_body(body)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/roles/*",
+                                "projects/*/roles/*",
+                                "roles/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }

@@ -7,12 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use fake_server::{FakeServer, Received, Response};
-use origincloud_core::{AccessToken, Client};
+use origincloud_core::{AccessToken, Client, Error};
 use origincloud_iam::v1beta1::{
-    AuditLogClient, CreateRoleBindingRequest, CreateServiceAccountKeyRequest,
-    CreateServiceAccountRequest, GetServiceAccountRequest, PermissionClient, RoleBinding,
-    RoleBindingClient, RoleClient, ServiceAccount, ServiceAccountClient, ServiceAccountKey,
-    ServiceAccountKeyClient, UserClient, service_account,
+    AuditLogClient, CreateRoleBindingRequest, CreateRoleRequest, CreateServiceAccountKeyRequest,
+    CreateServiceAccountRequest, GetRoleRequest, GetServiceAccountRequest, ListRolesRequest,
+    PermissionClient, Role, RoleBinding, RoleBindingClient, RoleClient, ServiceAccount,
+    ServiceAccountClient, ServiceAccountKey, ServiceAccountKeyClient, UpdateRoleRequest,
+    UserClient, service_account,
 };
 use serde_json::{Value, json};
 
@@ -230,4 +231,113 @@ async fn create_role_binding_keeps_a_given_request_id() {
         created.query_pairs(),
         [("requestId".to_owned(), "given".to_owned())]
     );
+}
+
+/// A role's methods are sent to the path the form of its name or parent
+/// selects, a full name as its relative name.
+#[tokio::test]
+async fn role_calls_take_the_path_their_name_selects() {
+    let (_server, client, calls) = recording("{}").await;
+    let roles = RoleClient::new(&client);
+
+    for name in [
+        "roles/viewer",
+        "organizations/o1/roles/r1",
+        "projects/p1/roles/r1",
+        "//iam.origincloudapis.eu/projects/p1/roles/r1",
+    ] {
+        roles
+            .get_role(GetRoleRequest {
+                name: name.to_owned(),
+            })
+            .await
+            .unwrap();
+    }
+    for parent in ["", "organizations/o1", "projects/p1"] {
+        roles
+            .list_roles(ListRolesRequest {
+                parent: parent.to_owned(),
+                page_size: 5,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+    }
+    roles
+        .update_role(UpdateRoleRequest {
+            role: Some(Role {
+                name: "//iam.origincloudapis.eu/organizations/o1/roles/r1".to_owned(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    let calls = calls.lock().unwrap();
+    let sent: Vec<(&str, &str)> = calls
+        .iter()
+        .map(|c| (c.method.as_str(), c.path.as_str()))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            ("GET", "/v1beta1/roles/viewer"),
+            ("GET", "/v1beta1/organizations/o1/roles/r1"),
+            ("GET", "/v1beta1/projects/p1/roles/r1"),
+            ("GET", "/v1beta1/projects/p1/roles/r1"),
+            ("GET", "/v1beta1/roles"),
+            ("GET", "/v1beta1/organizations/o1/roles"),
+            ("GET", "/v1beta1/projects/p1/roles"),
+            ("PATCH", "/v1beta1/organizations/o1/roles/r1"),
+        ]
+    );
+    for list in &calls[4..7] {
+        assert_eq!(
+            list.query_pairs(),
+            [("pageSize".to_owned(), "5".to_owned())]
+        );
+    }
+    assert_eq!(
+        json_of(&calls[7])["name"],
+        "organizations/o1/roles/r1",
+        "the body carries the relative name"
+    );
+}
+
+#[tokio::test]
+async fn a_role_name_no_binding_takes_is_refused_before_anything_is_sent() {
+    let (_server, client, calls) = recording("{}").await;
+    let roles = RoleClient::new(&client);
+
+    let refused = roles
+        .get_role(GetRoleRequest {
+            name: "folders/f1/roles/r1".to_owned(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, Error::InvalidRequest(_)), "{refused:?}");
+    assert_eq!(
+        refused.to_string(),
+        "origincloud: name must have the form roles/*, organizations/*/roles/* or projects/*/roles/*, got \"folders/f1/roles/r1\""
+    );
+    let refused = roles
+        .list_roles(ListRolesRequest {
+            parent: "folders/f1".to_owned(),
+            ..Default::default()
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "origincloud: parent must have the form organizations/* or projects/*, got \"folders/f1\""
+    );
+    // A role is created under a parent only.
+    let refused = roles
+        .create_role(CreateRoleRequest::default())
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, Error::InvalidRequest(_)), "{refused:?}");
+
+    assert!(calls.lock().unwrap().is_empty());
 }

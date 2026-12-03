@@ -391,6 +391,25 @@ pub fn path_value(field: &str, value: &str, pattern: &str) -> Result<String, Err
         .join("/"))
 }
 
+/// The error of a request none of its method's HTTP bindings takes:
+/// `fields` are those the bindings put in their paths, each with its value
+/// and the patterns they accept. The generated clients call it.
+pub fn no_binding(fields: &[(&str, &str, &[&str])]) -> Error {
+    let refused: Vec<String> = fields
+        .iter()
+        .map(|(field, value, patterns)| {
+            let forms = match patterns {
+                [others @ .., last] if !others.is_empty() => {
+                    format!("{} or {last}", others.join(", "))
+                }
+                _ => patterns.join(", "),
+            };
+            format!("{field} must have the form {forms}, got {value:?}")
+        })
+        .collect();
+    Error::InvalidRequest(refused.join("; "))
+}
+
 /// The fields of `message` as query parameters, by their JSON paths,
 /// leaving out the fields `skip` names and fields at their default value.
 /// A nested field is sent by its dotted path, a repeated one as one

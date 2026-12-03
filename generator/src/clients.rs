@@ -13,6 +13,12 @@
 //! name of the service of the type the field refers to (see
 //! `services::Resources::path_services`): the request then carries the
 //! relative name, in its path and in its body alike.
+//!
+//! A method with `additional_bindings` is sent as the first of its
+//! bindings, in declared order, whose path variables the request sets in
+//! the form their patterns give; one without variables, only when the
+//! request sets none of those the others have. A request none of them
+//! takes is refused before anything is sent.
 
 use std::fmt::Write as _;
 
@@ -246,6 +252,59 @@ pub fn message_extension(
     }
 }
 
+/// One `google.api.HttpRule` of a method: its primary binding or one of
+/// its `additional_bindings`.
+struct Binding {
+    verb: &'static str,
+    segments: Vec<Segment>,
+    /// The `body`: empty, `*` or a field of the request.
+    body: String,
+}
+
+impl Binding {
+    /// Its path variables: the fields each binds, and its pattern.
+    fn variables(&self) -> impl Iterator<Item = (&[FieldDescriptor], &str)> {
+        self.segments.iter().filter_map(|s| match s {
+            Segment::Variable { fields, pattern } => Some((fields.as_slice(), pattern.as_str())),
+            Segment::Literal(_) => None,
+        })
+    }
+}
+
+/// The bindings of a method's rule, in declared order, the primary first.
+fn bindings(input: &MessageDescriptor, rule: &DynamicMessage) -> Result<Vec<Binding>> {
+    let one = |rule: &DynamicMessage| -> Result<Binding> {
+        let (verb, template) = binding(rule)?;
+        Ok(Binding {
+            verb,
+            segments: parse_template(input, &template)?,
+            body: rule
+                .get_field_by_name("body")
+                .and_then(|b| b.as_str().map(str::to_owned))
+                .unwrap_or_default(),
+        })
+    };
+    let mut all = vec![one(rule)?];
+    if let Some(Value::List(more)) = rule.get_field_by_name("additional_bindings").as_deref() {
+        for additional in more {
+            let additional = additional
+                .as_message()
+                .context("an additional binding isn't a google.api.HttpRule")?;
+            if let Some(Value::List(nested)) = additional
+                .get_field_by_name("additional_bindings")
+                .as_deref()
+            {
+                ensure!(
+                    nested.is_empty(),
+                    "additional_bindings can't be nested (google.api.http)"
+                );
+            }
+            all.push(one(additional)?);
+        }
+    }
+    Ok(all)
+}
+
 /// A piece of a path template: a literal, or a variable binding a field.
 enum Segment {
     Literal(String),
@@ -263,11 +322,7 @@ fn generate_method(cx: &Generation<'_>, m: &MethodDescriptor, out: &mut String) 
     let core = cx.core;
     let rule = message_extension(cx.pool, &m.options(), "google.api.http")
         .context("no google.api.http binding")?;
-    if let Some(Value::List(more)) = rule.get_field_by_name("additional_bindings").as_deref() {
-        ensure!(more.is_empty(), "one binding with a path is supported");
-    }
-    let (verb, template) = binding(&rule)?;
-    let segments = parse_template(&m.input(), &template)?;
+    let bindings = bindings(&m.input(), &rule)?;
     ensure!(
         m.input().full_name() != HTTP_BODY,
         "a request that is a google.api.HttpBody, a file sent as it is, isn't supported"
@@ -316,20 +371,17 @@ fn generate_method(cx: &Generation<'_>, m: &MethodDescriptor, out: &mut String) 
         .input()
         .get_field_by_name("request_id")
         .filter(|f| f.kind() == Kind::String && !f.is_list());
-    let idempotent = verb == "GET" || request_id.is_some() || declared_idempotent(m);
     // A path field given as a full name is set to its relative name, so
     // that the body carries what the path does.
-    let has_variables = segments
-        .iter()
-        .any(|s| matches!(s, Segment::Variable { .. }));
-    let binding = if request_id.is_some() || has_variables {
+    let has_variables = bindings.iter().any(|b| b.variables().next().is_some());
+    let mutable = if request_id.is_some() || has_variables {
         "mut request"
     } else {
         "request"
     };
     writeln!(
         out,
-        "pub async fn {name}(&self, {binding}: {input}) -> ::core::result::Result<{output}, {core}::Error> {{"
+        "pub async fn {name}(&self, {mutable}: {input}) -> ::core::result::Result<{output}, {core}::Error> {{"
     )?;
     if let Some(field) = &request_id {
         let f = names::snake(field.name());
@@ -339,46 +391,170 @@ fn generate_method(cx: &Generation<'_>, m: &MethodDescriptor, out: &mut String) 
         )?;
     }
 
+    match bindings.as_slice() {
+        [only] => {
+            for (variable, (fields, pattern)) in only.variables().enumerate() {
+                relative_name(cx, fields, &format!("n{variable}"), out)?;
+                writeln!(
+                    out,
+                    "let p{variable} = {core}::path_value({:?}, &n{variable}, {pattern:?})?;",
+                    json_path(fields)
+                )?;
+                writeln!(out, "{}", field_assign(fields, &format!("n{variable}")))?;
+            }
+            let call = generate_call(cx, m, only, request_id.is_some(), out)?;
+            writeln!(out, "let call = {call};")?;
+        }
+        several => generate_choice(cx, m, several, request_id.is_some(), out)?,
+    }
+    match &result {
+        Some(r) => {
+            writeln!(out, "let operation = self.service.call(call).await?;")?;
+            writeln!(
+                out,
+                "Ok({core}::Operation::new(self.service.clone(), operation, {:?}))",
+                r.full_name()
+            )?;
+        }
+        None if http_body => writeln!(out, "self.service.call_http_body(call).await")?,
+        None => writeln!(out, "self.service.call(call).await")?,
+    }
+    writeln!(out, "}}")?;
+    Ok(())
+}
+
+/// The statement taking the relative name of a path field of `request`
+/// into the variable `into`.
+fn relative_name(
+    cx: &Generation<'_>,
+    fields: &[FieldDescriptor],
+    into: &str,
+    out: &mut String,
+) -> Result<()> {
+    let last = fields
+        .last()
+        .expect("resolve_field returns at least one field");
+    let services = cx.resources.path_services(cx.pool, last)?;
+    writeln!(
+        out,
+        "let {into} = self.service.relative_name({:?}, {}, &{services:?})?;",
+        json_path(fields),
+        field_access(fields)
+    )?;
+    Ok(())
+}
+
+/// The `let call = ...` of a method with several bindings: that of the
+/// first one whose path the request fills, and an error when none does.
+fn generate_choice(
+    cx: &Generation<'_>,
+    m: &MethodDescriptor,
+    bindings: &[Binding],
+    has_request_id: bool,
+    out: &mut String,
+) -> Result<()> {
+    let core = cx.core;
+    // The fields any binding puts in its path, each once, with the
+    // patterns they accept, in declared order.
+    let mut path_fields: Vec<(&[FieldDescriptor], Vec<&str>)> = Vec::new();
+    for (fields, pattern) in bindings.iter().flat_map(Binding::variables) {
+        let path = json_path(fields);
+        match path_fields.iter_mut().find(|(f, _)| json_path(f) == path) {
+            Some((_, patterns)) => {
+                if !patterns.contains(&pattern) {
+                    patterns.push(pattern);
+                }
+            }
+            None => path_fields.push((fields, vec![pattern])),
+        }
+    }
+    // Every one is made relative before choosing, as the patterns are of
+    // relative names.
+    for (fields, _) in &path_fields {
+        relative_name(cx, fields, "name", out)?;
+        writeln!(out, "{}", field_assign(fields, "name"))?;
+    }
+
+    out.push_str("let call = ");
+    for binding in bindings {
+        let (values, matches): (Vec<String>, Vec<String>) = binding
+            .variables()
+            .enumerate()
+            .map(|(i, (fields, pattern))| {
+                (
+                    format!("Ok(p{i})"),
+                    format!(
+                        "{core}::path_value({:?}, {}, {pattern:?})",
+                        json_path(fields),
+                        field_access(fields)
+                    ),
+                )
+            })
+            .unzip();
+        let condition = match (values.as_slice(), matches.as_slice()) {
+            // Without variables: only when the others' are all empty.
+            ([], _) if path_fields.is_empty() => "true".to_owned(),
+            ([], _) => path_fields
+                .iter()
+                .map(|(fields, _)| {
+                    format!(
+                        "{}.is_empty()",
+                        field_access(fields).trim_start_matches('&')
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" && "),
+            ([value], [matched]) => format!("let {value} = {matched}"),
+            _ => format!("let ({}) = ({})", values.join(", "), matches.join(", ")),
+        };
+        writeln!(out, "if {condition} {{")?;
+        let call = generate_call(cx, m, binding, has_request_id, out)?;
+        writeln!(out, "{call}")?;
+        out.push_str("} else ");
+    }
+    let refused: Vec<String> = path_fields
+        .iter()
+        .map(|(fields, patterns)| {
+            format!(
+                "({:?}, {}, &{patterns:?}[..])",
+                json_path(fields),
+                field_access(fields)
+            )
+        })
+        .collect();
+    writeln!(
+        out,
+        "{{ return Err({core}::no_binding(&[{}])); }};",
+        refused.join(", ")
+    )?;
+    Ok(())
+}
+
+/// The statements preparing one binding's call, whose path variables are in
+/// `p0`, `p1`, ..., and the expression of the call.
+fn generate_call(
+    cx: &Generation<'_>,
+    m: &MethodDescriptor,
+    binding: &Binding,
+    has_request_id: bool,
+    out: &mut String,
+) -> Result<String> {
+    let core = cx.core;
+    let verb = binding.verb;
     let mut path = String::new();
     let mut bound = Vec::new();
-    let mut variable = 0;
-    for segment in &segments {
+    for segment in &binding.segments {
         match segment {
             Segment::Literal(literal) => {
                 path.push_str(&literal.replace('{', "{{").replace('}', "}}"))
             }
-            Segment::Variable { fields, pattern } => {
-                let json_path = fields
-                    .iter()
-                    .map(|f| f.json_name())
-                    .collect::<Vec<_>>()
-                    .join(".");
-                let last = fields
-                    .last()
-                    .expect("resolve_field returns at least one field");
-                let services = cx.resources.path_services(cx.pool, last)?;
-                writeln!(
-                    out,
-                    "let n{variable} = self.service.relative_name({json_path:?}, {}, &{services:?})?;",
-                    field_access(fields)
-                )?;
-                writeln!(
-                    out,
-                    "let p{variable} = {core}::path_value({json_path:?}, &n{variable}, {pattern:?})?;"
-                )?;
-                writeln!(out, "{}", field_assign(fields, &format!("n{variable}")))?;
-                write!(path, "{{p{variable}}}")?;
-                bound.push(json_path);
-                variable += 1;
+            Segment::Variable { fields, .. } => {
+                write!(path, "{{p{}}}", bound.len())?;
+                bound.push(json_path(fields));
             }
         }
     }
-
-    let body = rule
-        .get_field_by_name("body")
-        .and_then(|b| b.as_str().map(str::to_owned))
-        .unwrap_or_default();
-    let path = if variable == 0 {
+    let path = if bound.is_empty() {
         format!(
             "::std::string::String::from({:?})",
             path.replace("{{", "{").replace("}}", "}")
@@ -387,15 +563,15 @@ fn generate_method(cx: &Generation<'_>, m: &MethodDescriptor, out: &mut String) 
         format!("format!({path:?})")
     };
     let mut call = format!("{core}::Request::new({core}::Method::{verb}, {path})");
-    match body.as_str() {
+    match binding.body.as_str() {
         "*" => {
             writeln!(out, "let body = {core}::json_body(&request)?;")?;
             call.push_str(".with_body(body)");
         }
-        _ => {
+        body => {
             let mut skip = bound;
             if !body.is_empty() {
-                let field = m.input().get_field_by_name(&body).with_context(|| {
+                let field = m.input().get_field_by_name(body).with_context(|| {
                     format!("the body field {body} isn't a field of the request")
                 })?;
                 ensure!(
@@ -414,27 +590,22 @@ fn generate_method(cx: &Generation<'_>, m: &MethodDescriptor, out: &mut String) 
             call.push_str(".with_query(query)");
         }
     }
-    if idempotent {
+    if verb == "GET" || has_request_id || declared_idempotent(m) {
         call.push_str(".idempotent()");
     }
     if !authenticated(cx.pool, m.parent_service()) {
         call.push_str(".unauthenticated()");
     }
-    writeln!(out, "let call = {call};")?;
-    match &result {
-        Some(r) => {
-            writeln!(out, "let operation = self.service.call(call).await?;")?;
-            writeln!(
-                out,
-                "Ok({core}::Operation::new(self.service.clone(), operation, {:?}))",
-                r.full_name()
-            )?;
-        }
-        None if http_body => writeln!(out, "self.service.call_http_body(call).await")?,
-        None => writeln!(out, "self.service.call(call).await")?,
-    }
-    writeln!(out, "}}")?;
-    Ok(())
+    Ok(call)
+}
+
+/// The JSON path of a path of fields, such as `role.name`.
+fn json_path(fields: &[FieldDescriptor]) -> String {
+    fields
+        .iter()
+        .map(|f| f.json_name())
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// Whether m is one of the methods reading operations themselves, which
@@ -709,6 +880,164 @@ mod tests {
             .open_files(names)
             .expect("the scratch protos compile");
         compiler.descriptor_pool()
+    }
+
+    /// google.api.http as googleapis defines it, with the fields read here.
+    const HTTP: &str = r#"
+        syntax = "proto3";
+        package google.api;
+        import "google/protobuf/descriptor.proto";
+        message HttpRule {
+          oneof pattern {
+            string get = 2;
+            string put = 3;
+            string post = 4;
+            string delete = 5;
+            string patch = 6;
+          }
+          string body = 7;
+          repeated HttpRule additional_bindings = 11;
+        }
+        extend google.protobuf.MethodOptions { HttpRule http = 72295728; }
+    "#;
+
+    /// The client of a service with the methods `methods`.
+    fn client_of(methods: &str) -> Result<String> {
+        let roles = format!(
+            r#"
+            syntax = "proto3";
+            package origincloud.scratch.v1;
+            import "google/api/annotations.proto";
+            message Role {{ string name = 1; }}
+            message GetRoleRequest {{ string name = 1; }}
+            message ListRolesRequest {{ string parent = 1; bool show_deleted = 2; }}
+            message ListRolesResponse {{ repeated Role roles = 1; }}
+            service RoleService {{ {methods} }}
+            "#
+        );
+        let pool = pool(&[
+            ("google/api/annotations.proto", HTTP),
+            ("roles.proto", &roles),
+        ]);
+        generate(&Generation {
+            pool: &pool,
+            resources: &Resources::index(&pool)?,
+            comments: &Comments::default(),
+            package: "origincloud.scratch.v1",
+            core: "::origincloud_core",
+        })
+    }
+
+    /// Each of `parts` is in `code`, in this order.
+    fn assert_in_order(code: &str, parts: &[&str]) {
+        let mut rest = code;
+        for part in parts {
+            let at = rest
+                .find(part)
+                .unwrap_or_else(|| panic!("{part:?} is missing, or out of order, in:\n{code}"));
+            rest = &rest[at + part.len()..];
+        }
+    }
+
+    #[test]
+    fn a_method_takes_the_first_binding_its_request_fills() {
+        let code = client_of(
+            r#"
+            rpc GetRole(GetRoleRequest) returns (Role) {
+              option (google.api.http) = {
+                get: "/v1/{name=roles/*}"
+                additional_bindings { get: "/v1/{name=organizations/*/roles/*}" }
+                additional_bindings { get: "/v1/{name=projects/*/roles/*}" }
+              };
+            }
+            "#,
+        )
+        .unwrap();
+        assert_in_order(
+            &code,
+            &[
+                r#"if let Ok(p0) = ::origincloud_core::path_value("name", &request.name, "roles/*")"#,
+                r#"else if let Ok(p0) = ::origincloud_core::path_value("name", &request.name, "organizations/*/roles/*")"#,
+                r#"else if let Ok(p0) = ::origincloud_core::path_value("name", &request.name, "projects/*/roles/*")"#,
+                r#"::origincloud_core::no_binding(&[("name", &request.name, &["roles/*", "organizations/*/roles/*", "projects/*/roles/*"][..])])"#,
+            ],
+        );
+    }
+
+    #[test]
+    fn a_binding_without_variables_takes_a_request_without_the_others_fields() {
+        let code = client_of(
+            r#"
+            rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+              option (google.api.http) = {
+                get: "/v1/roles"
+                additional_bindings { get: "/v1/{parent=organizations/*}/roles" }
+                additional_bindings { get: "/v1/{parent=projects/*}/roles" }
+              };
+            }
+            "#,
+        )
+        .unwrap();
+        assert_in_order(
+            &code,
+            &[
+                "if request.parent.is_empty() {",
+                r#"String::from("/v1/roles")"#,
+                r#""organizations/*")"#,
+                r#"format!("/v1/{p0}/roles")"#,
+                r#""projects/*")"#,
+                r#"&["organizations/*", "projects/*"][..]"#,
+            ],
+        );
+    }
+
+    #[test]
+    fn each_binding_has_its_own_verb_and_body() {
+        let code = client_of(
+            r#"
+            rpc UndeleteRole(GetRoleRequest) returns (Role) {
+              option (google.api.http) = {
+                post: "/v1/{name=roles/*}:undelete"
+                body: "*"
+                additional_bindings { get: "/v1/{name=projects/*/roles/*}" }
+              };
+            }
+            "#,
+        )
+        .unwrap();
+        assert_in_order(
+            &code,
+            &[
+                "::origincloud_core::json_body(&request)?",
+                "Method::POST",
+                ".with_body(body)\n} else",
+                r#"::origincloud_core::query(&request, &["name"])?"#,
+                "Method::GET",
+                ".with_query(query).idempotent()\n} else",
+            ],
+        );
+    }
+
+    #[test]
+    fn nested_additional_bindings_are_refused() {
+        let refused = client_of(
+            r#"
+            rpc GetRole(GetRoleRequest) returns (Role) {
+              option (google.api.http) = {
+                get: "/v1/{name=roles/*}"
+                additional_bindings {
+                  get: "/v1/{name=projects/*/roles/*}"
+                  additional_bindings { get: "/v1/{name=organizations/*/roles/*}" }
+                }
+              };
+            }
+            "#,
+        )
+        .unwrap_err();
+        assert!(
+            format!("{refused:#}").contains("can't be nested"),
+            "{refused:#}"
+        );
     }
 
     /// An unauthenticated entry names a whole host or one service at it:
