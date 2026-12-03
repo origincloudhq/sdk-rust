@@ -859,7 +859,8 @@ pub struct LoadBalancer {
     #[prost(string, tag = "3")]
     pub vpc: ::prost::alloc::string::String,
     /// The load balancer's part in each zone it is enabled in: at least one,
-    /// at most one per zone, all in subnets of one VPC.
+    /// at most one per zone, all in subnets of one VPC. Fixed at creation: no
+    /// part is added, removed or changed later.
     #[prost(message, repeated, tag = "4")]
     pub zonal_parts: ::prost::alloc::vec::Vec<ZonalPart>,
     /// The name the load balancer is reached by, which answers with the

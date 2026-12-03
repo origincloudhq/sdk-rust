@@ -9602,7 +9602,8 @@ impl PermissionClient {
 /// created, changed, deleted and undeleted here, and read with
 /// `iam.role.get` and `iam.role.list` on its organization or project. A
 /// project's custom roles are visible only from that project. A custom role
-/// can't be bound yet.
+/// is bound like a predefined one, by its full name in a role binding's
+/// `role`.
 #[derive(Clone, Debug)]
 pub struct RoleClient {
     service: ::origincloud_core::Service,
