@@ -453,6 +453,10 @@ pub struct DeleteBillingAccountRequest {
     /// The billing account to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id succeeds as the first request did and
+    /// deletes nothing again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// The request for StartPaymentMethodSetup.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2427,6 +2431,9 @@ impl serde::Serialize for DeleteBillingAccountRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.billing.v1beta1.DeleteBillingAccountRequest",
@@ -2434,6 +2441,9 @@ impl serde::Serialize for DeleteBillingAccountRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -2444,10 +2454,11 @@ impl<'de> serde::Deserialize<'de> for DeleteBillingAccountRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -2476,6 +2487,7 @@ impl<'de> serde::Deserialize<'de> for DeleteBillingAccountRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -2503,6 +2515,7 @@ impl<'de> serde::Deserialize<'de> for DeleteBillingAccountRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -2511,6 +2524,12 @@ impl<'de> serde::Deserialize<'de> for DeleteBillingAccountRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -2518,6 +2537,7 @@ impl<'de> serde::Deserialize<'de> for DeleteBillingAccountRequest {
                 }
                 Ok(DeleteBillingAccountRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -10465,6 +10485,9 @@ impl BillingAccountClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["billing"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -10477,7 +10500,8 @@ impl BillingAccountClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
     /// Starts adding a payment method to a billing account, and returns the
