@@ -323,6 +323,10 @@ pub struct DeleteFederatedCredentialRequest {
     /// The federated credential to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID. A repeat of the request with the same `request_id` within a
+    /// day succeeds as the first did, without deleting again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// One action on one kind of resource, which a role grants.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -581,6 +585,10 @@ pub struct DeleteRoleRequest {
     /// The custom role to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID. A repeat of the request with the same `request_id` within a
+    /// day returns the role as it is now, without deleting it again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// The request for UndeleteRole.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1009,6 +1017,10 @@ pub struct DeleteServiceAccountRequest {
     /// The service account to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID. A repeat of the request with the same `request_id` within a
+    /// day succeeds as the first did, without deleting again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// A key pair an `service_account::Type::External` service account authenticates with. The
 /// platform keeps only its public key.
@@ -1196,6 +1208,10 @@ pub struct DeleteServiceAccountKeyRequest {
     /// The key to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID. A repeat of the request with the same `request_id` within a
+    /// day succeeds as the first did, without deleting again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// A person who signs in to the platform.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2521,6 +2537,9 @@ impl serde::Serialize for DeleteFederatedCredentialRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.iam.v1beta1.DeleteFederatedCredentialRequest",
@@ -2528,6 +2547,9 @@ impl serde::Serialize for DeleteFederatedCredentialRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -2538,10 +2560,11 @@ impl<'de> serde::Deserialize<'de> for DeleteFederatedCredentialRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -2570,6 +2593,7 @@ impl<'de> serde::Deserialize<'de> for DeleteFederatedCredentialRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -2597,6 +2621,7 @@ impl<'de> serde::Deserialize<'de> for DeleteFederatedCredentialRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -2605,6 +2630,12 @@ impl<'de> serde::Deserialize<'de> for DeleteFederatedCredentialRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -2612,6 +2643,7 @@ impl<'de> serde::Deserialize<'de> for DeleteFederatedCredentialRequest {
                 }
                 Ok(DeleteFederatedCredentialRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -2758,10 +2790,16 @@ impl serde::Serialize for DeleteRoleRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.DeleteRoleRequest", len)?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -2772,10 +2810,11 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -2804,6 +2843,7 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -2828,6 +2868,7 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -2836,6 +2877,12 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -2843,6 +2890,7 @@ impl<'de> serde::Deserialize<'de> for DeleteRoleRequest {
                 }
                 Ok(DeleteRoleRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -2865,6 +2913,9 @@ impl serde::Serialize for DeleteServiceAccountKeyRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.iam.v1beta1.DeleteServiceAccountKeyRequest",
@@ -2872,6 +2923,9 @@ impl serde::Serialize for DeleteServiceAccountKeyRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -2882,10 +2936,11 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountKeyRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -2914,6 +2969,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountKeyRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -2941,6 +2997,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountKeyRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -2949,6 +3006,12 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountKeyRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -2956,6 +3019,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountKeyRequest {
                 }
                 Ok(DeleteServiceAccountKeyRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -2978,6 +3042,9 @@ impl serde::Serialize for DeleteServiceAccountRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.iam.v1beta1.DeleteServiceAccountRequest",
@@ -2985,6 +3052,9 @@ impl serde::Serialize for DeleteServiceAccountRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -2995,10 +3065,11 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3027,6 +3098,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3054,6 +3126,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3062,6 +3135,12 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3069,6 +3148,7 @@ impl<'de> serde::Deserialize<'de> for DeleteServiceAccountRequest {
                 }
                 Ok(DeleteServiceAccountRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -9486,6 +9566,9 @@ impl FederatedCredentialClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -9498,7 +9581,8 @@ impl FederatedCredentialClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
@@ -9937,6 +10021,9 @@ impl RoleClient {
         &self,
         mut request: DeleteRoleRequest,
     ) -> ::core::result::Result<Role, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let name = self.service.relative_name("name", &request.name, &["iam"])?;
         request.name = name;
         let call = if let Ok(p0) = ::origincloud_core::path_value(
@@ -9950,6 +10037,7 @@ impl RoleClient {
                     format!("/v1beta1/{p0}"),
                 )
                 .with_query(query)
+                .idempotent()
         } else if let Ok(p0) = ::origincloud_core::path_value(
             "name",
             &request.name,
@@ -9961,6 +10049,7 @@ impl RoleClient {
                     format!("/v1beta1/{p0}"),
                 )
                 .with_query(query)
+                .idempotent()
         } else if let Ok(p0) = ::origincloud_core::path_value(
             "name",
             &request.name,
@@ -9972,6 +10061,7 @@ impl RoleClient {
                     format!("/v1beta1/{p0}"),
                 )
                 .with_query(query)
+                .idempotent()
         } else {
             return Err(
                 ::origincloud_core::no_binding(
@@ -10494,6 +10584,9 @@ impl ServiceAccountClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -10506,7 +10599,8 @@ impl ServiceAccountClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
@@ -10664,6 +10758,9 @@ impl ServiceAccountKeyClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -10676,7 +10773,8 @@ impl ServiceAccountKeyClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
