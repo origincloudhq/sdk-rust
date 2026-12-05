@@ -969,6 +969,8 @@ pub struct NetworkInterface {
     /// them. The interface admits the traffic any of them allows. With none,
     /// it admits and sends nothing except replies to its own traffic and
     /// address resolution (ARP and IPv6 neighbor discovery): it is closed.
+    /// An interface is created in no security group: a create request that
+    /// sets this field is refused with `INVALID_ARGUMENT`.
     #[prost(string, repeated, tag = "4")]
     pub security_groups: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// Whether a packet the instance sends must carry the interface's own
