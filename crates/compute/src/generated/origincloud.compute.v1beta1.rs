@@ -610,6 +610,9 @@ pub struct DeleteImageRequest {
     /// The image to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id deletes nothing again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// A recipe kept under a name: numbered versions of it, and the one that is
 /// the default.
@@ -724,6 +727,9 @@ pub struct DeleteLaunchTemplateRequest {
     /// The launch template to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id deletes nothing again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// The request for CreateLaunchTemplateVersion.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -767,6 +773,9 @@ pub struct DeleteLaunchTemplateVersionRequest {
     /// with the version's number.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id deletes nothing again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// The recipe for an instance: what to launch, and the specs of what the
 /// launch creates for it. A launch reads the recipe and sets up what it
@@ -1699,6 +1708,9 @@ pub struct DeleteKeyPairRequest {
     /// The key pair to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id deletes nothing again.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// One of the platform's images, in one zone.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -3271,10 +3283,16 @@ impl serde::Serialize for DeleteImageRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.DeleteImageRequest", len)?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -3285,10 +3303,11 @@ impl<'de> serde::Deserialize<'de> for DeleteImageRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3317,6 +3336,7 @@ impl<'de> serde::Deserialize<'de> for DeleteImageRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3342,6 +3362,7 @@ impl<'de> serde::Deserialize<'de> for DeleteImageRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3350,6 +3371,12 @@ impl<'de> serde::Deserialize<'de> for DeleteImageRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3357,6 +3384,7 @@ impl<'de> serde::Deserialize<'de> for DeleteImageRequest {
                 }
                 Ok(DeleteImageRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -3505,10 +3533,16 @@ impl serde::Serialize for DeleteKeyPairRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.DeleteKeyPairRequest", len)?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -3519,10 +3553,11 @@ impl<'de> serde::Deserialize<'de> for DeleteKeyPairRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3551,6 +3586,7 @@ impl<'de> serde::Deserialize<'de> for DeleteKeyPairRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3576,6 +3612,7 @@ impl<'de> serde::Deserialize<'de> for DeleteKeyPairRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3584,6 +3621,12 @@ impl<'de> serde::Deserialize<'de> for DeleteKeyPairRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3591,6 +3634,7 @@ impl<'de> serde::Deserialize<'de> for DeleteKeyPairRequest {
                 }
                 Ok(DeleteKeyPairRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -3613,6 +3657,9 @@ impl serde::Serialize for DeleteLaunchTemplateRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.compute.v1beta1.DeleteLaunchTemplateRequest",
@@ -3620,6 +3667,9 @@ impl serde::Serialize for DeleteLaunchTemplateRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -3630,10 +3680,11 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3662,6 +3713,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3689,6 +3741,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3697,6 +3750,12 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3704,6 +3763,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateRequest {
                 }
                 Ok(DeleteLaunchTemplateRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -3726,6 +3786,9 @@ impl serde::Serialize for DeleteLaunchTemplateVersionRequest {
         if !self.name.is_empty() {
             len += 1;
         }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.compute.v1beta1.DeleteLaunchTemplateVersionRequest",
@@ -3733,6 +3796,9 @@ impl serde::Serialize for DeleteLaunchTemplateVersionRequest {
             )?;
         if !self.name.is_empty() {
             struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
         }
         struct_ser.end()
     }
@@ -3743,10 +3809,11 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["name"];
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
+            RequestId,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3775,6 +3842,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
                     {
                         match value {
                             "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3802,6 +3870,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut name__ = None;
+                let mut request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3810,6 +3879,12 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
                             }
                             name__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3817,6 +3892,7 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
                 }
                 Ok(DeleteLaunchTemplateVersionRequest {
                     name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -15332,6 +15408,9 @@ impl ImageClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -15344,7 +15423,8 @@ impl ImageClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
@@ -15919,6 +15999,9 @@ impl KeyPairClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
         let p0 = ::origincloud_core::path_value("name", &n0, "projects/*/keyPairs/*")?;
         request.name = n0;
@@ -15927,7 +16010,8 @@ impl KeyPairClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
@@ -16105,6 +16189,9 @@ impl LaunchTemplateClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -16117,7 +16204,8 @@ impl LaunchTemplateClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
     /// Adds a version to a launch template with `launch_template_data` as its
@@ -16201,6 +16289,9 @@ impl LaunchTemplateClient {
         ::origincloud_core::protobuf::Empty,
         ::origincloud_core::Error,
     > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
         let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
         let p0 = ::origincloud_core::path_value(
             "name",
@@ -16213,7 +16304,8 @@ impl LaunchTemplateClient {
                 ::origincloud_core::Method::DELETE,
                 format!("/v1beta1/{p0}:deleteVersion"),
             )
-            .with_query(query);
+            .with_query(query)
+            .idempotent();
         self.service.call(call).await
     }
 }
