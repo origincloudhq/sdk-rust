@@ -20,6 +20,7 @@
 // source: origincloud/network/v1beta1/subnet.proto
 // source: origincloud/network/v1beta1/target_group.proto
 // source: origincloud/network/v1beta1/vpc.proto
+// source: origincloud/network/v1beta1/vpc_endpoint.proto
 // source: origincloud/network/v1beta1/vpn_connection.proto
 // source: origincloud/network/v1beta1/vpn_gateway.proto
 
@@ -1719,7 +1720,8 @@ pub struct DeleteResolverPolicyAssociationRequest {
 }
 /// A route: traffic to `destination` leaves through one gateway. Set exactly
 /// one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the
-/// oneof `target`.
+/// oneof `target`. Its fourth member, `vpc_endpoint`, is output only: the
+/// route a gateway endpoint adds to each route table it is attached to.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Route {
     /// The route's resource name.
@@ -1730,12 +1732,15 @@ pub struct Route {
     /// all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT
     /// gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block
     /// but the default that doesn't overlap the VPC's own IPv4 range. Any other
-    /// is refused with `INVALID_ARGUMENT`.
+    /// is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a
+    /// gateway endpoint service's address, which only the endpoint's own route
+    /// takes. A wider block holding that address is taken, and loses to the
+    /// endpoint's route as the shorter prefix.
     #[prost(string, tag = "2")]
     pub destination: ::prost::alloc::string::String,
     /// Where the traffic leaves: exactly one of these. None, or more than one,
     /// is refused with `INVALID_ARGUMENT`.
-    #[prost(oneof = "route::Target", tags = "3, 4, 5")]
+    #[prost(oneof = "route::Target", tags = "3, 4, 5, 6")]
     pub target: ::core::option::Option<route::Target>,
 }
 /// Nested message and enum types in `Route`.
@@ -1762,6 +1767,14 @@ pub mod route {
         /// `INVALID_ARGUMENT`.
         #[prost(string, tag = "5")]
         VpnGateway(::prost::alloc::string::String),
+        /// The full name of the gateway endpoint whose route this is, to its
+        /// service's address `/32`. A gateway endpoint adds that route to each
+        /// route table it is attached to; it comes and goes with the attachment,
+        /// or with the endpoint. A route with this target can't be created:
+        /// `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a
+        /// member of the oneof.
+        #[prost(string, tag = "6")]
+        VpcEndpoint(::prost::alloc::string::String),
     }
 }
 /// The request for GetRoute.
@@ -3100,6 +3113,124 @@ pub struct UpdateVpcRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteVpcRequest {
     /// The VPC to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// A gateway endpoint: a VPC's private way to a platform service. The
+/// subnets whose route table is attached reach the service's address through
+/// it; no other subnet does.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct VpcEndpoint {
+    /// The endpoint's resource name.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The full name of the VPC the endpoint serves, of the same project and
+    /// region.
+    #[prost(string, tag = "2")]
+    pub vpc: ::prost::alloc::string::String,
+    /// The full name of the service the endpoint reaches. Only
+    /// `//network.origincloudapis.eu/endpointServices/objectstorage`, the
+    /// region's object storage, is offered.
+    #[prost(string, tag = "3")]
+    pub service: ::prost::alloc::string::String,
+    /// The full names of the route tables the endpoint is attached to, each a
+    /// route table of the endpoint's VPC. Empty: attached to none.
+    #[prost(string, repeated, tag = "4")]
+    pub route_tables: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The IPv4 address the service answers on in the region, which the
+    /// attached route tables' subnets reach through the endpoint.
+    #[prost(string, tag = "5")]
+    pub service_address: ::prost::alloc::string::String,
+    /// The full names of the zones of the region that serve the endpoint,
+    /// `//location.origincloudapis.eu/zones/{zone}`. A subnet in a zone not
+    /// listed doesn't reach the service through the endpoint.
+    #[prost(string, repeated, tag = "6")]
+    pub zones: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// When the endpoint was created.
+    #[prost(message, optional, tag = "7")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The principal that created the endpoint, by its full name on iam:
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// or a platform service agent's or service's name when the platform did.
+    #[prost(string, tag = "8")]
+    pub creator: ::prost::alloc::string::String,
+    /// Labels of your own, at most 50. The `origin:name` tag is the name the
+    /// console shows.
+    #[prost(btree_map = "string, string", tag = "9")]
+    pub tags: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+}
+/// The request for GetVpcEndpoint.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetVpcEndpointRequest {
+    /// The endpoint to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListVpcEndpoints.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListVpcEndpointsRequest {
+    /// The region whose endpoints to list, `projects/{project}/regions/{region}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most endpoints to return; the server clamps it, and 0 means its
+    /// default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListVpcEndpoints.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListVpcEndpointsResponse {
+    /// The endpoints on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub vpc_endpoints: ::prost::alloc::vec::Vec<VpcEndpoint>,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateVpcEndpoint.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateVpcEndpointRequest {
+    /// The region to create the endpoint in, `projects/{project}/regions/{region}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The endpoint to create: its VPC and service, and optionally its route
+    /// tables and tags.
+    #[prost(message, optional, tag = "2")]
+    pub vpc_endpoint: ::core::option::Option<VpcEndpoint>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of creating a second endpoint.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for UpdateVpcEndpoint.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateVpcEndpointRequest {
+    /// The endpoint, by its name, with the fields to change.
+    #[prost(message, optional, tag = "1")]
+    pub vpc_endpoint: ::core::option::Option<VpcEndpoint>,
+    /// The fields to change: `route_tables`, `tags`, or `*` for both.
+    #[prost(message, optional, tag = "2")]
+    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of changing the endpoint again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteVpcEndpoint.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteVpcEndpointRequest {
+    /// The endpoint to delete.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// A UUID; a repeat with the same id returns the first request's
@@ -7718,6 +7849,161 @@ impl<'de> serde::Deserialize<'de> for CreateTargetRequest {
             )
     }
 }
+impl serde::Serialize for CreateVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.vpc_endpoint.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.CreateVpcEndpointRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if let Some(v) = self.vpc_endpoint.as_ref() {
+            struct_ser.serialize_field("vpcEndpoint", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "vpc_endpoint",
+            "vpcEndpoint",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            VpcEndpoint,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "vpcEndpoint" | "vpc_endpoint" => {
+                                Ok(GeneratedField::VpcEndpoint)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateVpcEndpointRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.CreateVpcEndpointRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<CreateVpcEndpointRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut vpc_endpoint__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::VpcEndpoint => {
+                            if vpc_endpoint__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpcEndpoint"),
+                                );
+                            }
+                            vpc_endpoint__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateVpcEndpointRequest {
+                    parent: parent__.unwrap_or_default(),
+                    vpc_endpoint: vpc_endpoint__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.CreateVpcEndpointRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for CreateVpcRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -11230,6 +11516,135 @@ impl<'de> serde::Deserialize<'de> for DeleteTargetRequest {
             )
     }
 }
+impl serde::Serialize for DeleteVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.DeleteVpcEndpointRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteVpcEndpointRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.DeleteVpcEndpointRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<DeleteVpcEndpointRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteVpcEndpointRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.DeleteVpcEndpointRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for DeleteVpcRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -14447,6 +14862,116 @@ impl<'de> serde::Deserialize<'de> for GetTargetRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.GetTargetRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.network.v1beta1.GetVpcEndpointRequest", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetVpcEndpointRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.GetVpcEndpointRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetVpcEndpointRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetVpcEndpointRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.GetVpcEndpointRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -21862,6 +22387,303 @@ impl<'de> serde::Deserialize<'de> for ListTargetsResponse {
             )
     }
 }
+impl serde::Serialize for ListVpcEndpointsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListVpcEndpointsRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListVpcEndpointsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListVpcEndpointsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListVpcEndpointsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListVpcEndpointsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListVpcEndpointsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListVpcEndpointsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListVpcEndpointsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.vpc_endpoints.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListVpcEndpointsResponse",
+                len,
+            )?;
+        if !self.vpc_endpoints.is_empty() {
+            struct_ser.serialize_field("vpcEndpoints", &self.vpc_endpoints)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListVpcEndpointsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "vpc_endpoints",
+            "vpcEndpoints",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            VpcEndpoints,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "vpcEndpoints" | "vpc_endpoints" => {
+                                Ok(GeneratedField::VpcEndpoints)
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListVpcEndpointsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListVpcEndpointsResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListVpcEndpointsResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut vpc_endpoints__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::VpcEndpoints => {
+                            if vpc_endpoints__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpcEndpoints"),
+                                );
+                            }
+                            vpc_endpoints__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListVpcEndpointsResponse {
+                    vpc_endpoints: vpc_endpoints__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListVpcEndpointsResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for ListVpcsRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -24627,6 +25449,9 @@ impl serde::Serialize for Route {
                 route::Target::VpnGateway(v) => {
                     struct_ser.serialize_field("vpnGateway", v)?;
                 }
+                route::Target::VpcEndpoint(v) => {
+                    struct_ser.serialize_field("vpcEndpoint", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -24647,6 +25472,8 @@ impl<'de> serde::Deserialize<'de> for Route {
             "natGateway",
             "vpn_gateway",
             "vpnGateway",
+            "vpc_endpoint",
+            "vpcEndpoint",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -24655,6 +25482,7 @@ impl<'de> serde::Deserialize<'de> for Route {
             InternetGateway,
             NatGateway,
             VpnGateway,
+            VpcEndpoint,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -24692,6 +25520,9 @@ impl<'de> serde::Deserialize<'de> for Route {
                             }
                             "vpnGateway" | "vpn_gateway" => {
                                 Ok(GeneratedField::VpnGateway)
+                            }
+                            "vpcEndpoint" | "vpc_endpoint" => {
+                                Ok(GeneratedField::VpcEndpoint)
                             }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -24757,6 +25588,16 @@ impl<'de> serde::Deserialize<'de> for Route {
                             target__ = map_
                                 .next_value::<::std::option::Option<_>>()?
                                 .map(route::Target::VpnGateway);
+                        }
+                        GeneratedField::VpcEndpoint => {
+                            if target__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpcEndpoint"),
+                                );
+                            }
+                            target__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(route::Target::VpcEndpoint);
                         }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
@@ -29440,6 +30281,164 @@ impl<'de> serde::Deserialize<'de> for UpdateTargetRequest {
             )
     }
 }
+impl serde::Serialize for UpdateVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.vpc_endpoint.is_some() {
+            len += 1;
+        }
+        if self.update_mask.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.UpdateVpcEndpointRequest",
+                len,
+            )?;
+        if let Some(v) = self.vpc_endpoint.as_ref() {
+            struct_ser.serialize_field("vpcEndpoint", v)?;
+        }
+        if let Some(v) = self.update_mask.as_ref() {
+            struct_ser.serialize_field("updateMask", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdateVpcEndpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "vpc_endpoint",
+            "vpcEndpoint",
+            "update_mask",
+            "updateMask",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            VpcEndpoint,
+            UpdateMask,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "vpcEndpoint" | "vpc_endpoint" => {
+                                Ok(GeneratedField::VpcEndpoint)
+                            }
+                            "updateMask" | "update_mask" => {
+                                Ok(GeneratedField::UpdateMask)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdateVpcEndpointRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.UpdateVpcEndpointRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<UpdateVpcEndpointRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut vpc_endpoint__ = None;
+                let mut update_mask__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::VpcEndpoint => {
+                            if vpc_endpoint__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("vpcEndpoint"),
+                                );
+                            }
+                            vpc_endpoint__ = map_.next_value()?;
+                        }
+                        GeneratedField::UpdateMask => {
+                            if update_mask__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateMask"));
+                            }
+                            update_mask__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(UpdateVpcEndpointRequest {
+                    vpc_endpoint: vpc_endpoint__,
+                    update_mask: update_mask__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.UpdateVpcEndpointRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for UpdateVpcRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -30227,6 +31226,266 @@ impl<'de> serde::Deserialize<'de> for Vpc {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.Vpc",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for VpcEndpoint {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.vpc.is_empty() {
+            len += 1;
+        }
+        if !self.service.is_empty() {
+            len += 1;
+        }
+        if !self.route_tables.is_empty() {
+            len += 1;
+        }
+        if !self.service_address.is_empty() {
+            len += 1;
+        }
+        if !self.zones.is_empty() {
+            len += 1;
+        }
+        if self.create_time.is_some() {
+            len += 1;
+        }
+        if !self.creator.is_empty() {
+            len += 1;
+        }
+        if !self.tags.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.network.v1beta1.VpcEndpoint", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.vpc.is_empty() {
+            struct_ser.serialize_field("vpc", &self.vpc)?;
+        }
+        if !self.service.is_empty() {
+            struct_ser.serialize_field("service", &self.service)?;
+        }
+        if !self.route_tables.is_empty() {
+            struct_ser.serialize_field("routeTables", &self.route_tables)?;
+        }
+        if !self.service_address.is_empty() {
+            struct_ser.serialize_field("serviceAddress", &self.service_address)?;
+        }
+        if !self.zones.is_empty() {
+            struct_ser.serialize_field("zones", &self.zones)?;
+        }
+        if let Some(v) = self.create_time.as_ref() {
+            struct_ser.serialize_field("createTime", v)?;
+        }
+        if !self.creator.is_empty() {
+            struct_ser.serialize_field("creator", &self.creator)?;
+        }
+        if !self.tags.is_empty() {
+            struct_ser.serialize_field("tags", &self.tags)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for VpcEndpoint {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "vpc",
+            "service",
+            "route_tables",
+            "routeTables",
+            "service_address",
+            "serviceAddress",
+            "zones",
+            "create_time",
+            "createTime",
+            "creator",
+            "tags",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Vpc,
+            Service,
+            RouteTables,
+            ServiceAddress,
+            Zones,
+            CreateTime,
+            Creator,
+            Tags,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "vpc" => Ok(GeneratedField::Vpc),
+                            "service" => Ok(GeneratedField::Service),
+                            "routeTables" | "route_tables" => {
+                                Ok(GeneratedField::RouteTables)
+                            }
+                            "serviceAddress" | "service_address" => {
+                                Ok(GeneratedField::ServiceAddress)
+                            }
+                            "zones" => Ok(GeneratedField::Zones),
+                            "createTime" | "create_time" => {
+                                Ok(GeneratedField::CreateTime)
+                            }
+                            "creator" => Ok(GeneratedField::Creator),
+                            "tags" => Ok(GeneratedField::Tags),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = VpcEndpoint;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.network.v1beta1.VpcEndpoint")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<VpcEndpoint, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut vpc__ = None;
+                let mut service__ = None;
+                let mut route_tables__ = None;
+                let mut service_address__ = None;
+                let mut zones__ = None;
+                let mut create_time__ = None;
+                let mut creator__ = None;
+                let mut tags__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Vpc => {
+                            if vpc__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("vpc"));
+                            }
+                            vpc__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Service => {
+                            if service__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("service"));
+                            }
+                            service__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RouteTables => {
+                            if route_tables__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("routeTables"),
+                                );
+                            }
+                            route_tables__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ServiceAddress => {
+                            if service_address__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("serviceAddress"),
+                                );
+                            }
+                            service_address__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Zones => {
+                            if zones__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("zones"));
+                            }
+                            zones__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CreateTime => {
+                            if create_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createTime"));
+                            }
+                            create_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::Creator => {
+                            if creator__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("creator"));
+                            }
+                            creator__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Tags => {
+                            if tags__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tags"));
+                            }
+                            tags__ = Some(
+                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(VpcEndpoint {
+                    name: name__.unwrap_or_default(),
+                    vpc: vpc__.unwrap_or_default(),
+                    service: service__.unwrap_or_default(),
+                    route_tables: route_tables__.unwrap_or_default(),
+                    service_address: service_address__.unwrap_or_default(),
+                    zones: zones__.unwrap_or_default(),
+                    create_time: create_time__,
+                    creator: creator__.unwrap_or_default(),
+                    tags: tags__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.VpcEndpoint",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -34169,8 +35428,9 @@ impl RouteClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Lists a route table's routes, oldest first. Its local routes aren't
-    /// listed: they are the table's `local_routes`.
+    /// Lists a route table's routes, oldest first, then the routes of the
+    /// gateway endpoints attached to it. Its local routes aren't listed: they
+    /// are the table's `local_routes`.
     pub async fn list_routes(
         &self,
         mut request: ListRoutesRequest,
@@ -34212,7 +35472,9 @@ impl RouteClient {
         )
     }
     /// Adds a route to a route table. Refused with `FAILED_PRECONDITION` when
-    /// the table has a route to the same destination. The operation is done
+    /// the table has a route to the same destination, and with
+    /// `INVALID_ARGUMENT` for a route to a gateway endpoint or to exactly a
+    /// gateway endpoint service's address `/32`. The operation is done
     /// once the change is recorded; the network applies it within seconds.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Route`] once the change is done.
@@ -34253,8 +35515,11 @@ impl RouteClient {
             ),
         )
     }
-    /// Removes a route from its route table. The operation is done once the
-    /// change is recorded; the network applies it within seconds.
+    /// Removes a route from its route table. A gateway endpoint's route is
+    /// refused with `FAILED_PRECONDITION` naming the endpoint: it goes when
+    /// the table is detached from the endpoint, or the endpoint is deleted.
+    /// The operation is done once the change is recorded; the network applies
+    /// it within seconds.
     ///
     /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
     pub async fn delete_route(
@@ -36125,6 +37390,220 @@ impl VpcClient {
             "name",
             &n0,
             "projects/*/regions/*/vpcs/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
+        )
+    }
+}
+/// Calls `VpcEndpointService`.
+///
+/// Gateway endpoints: a VPC's private way to a platform service, such as the
+/// region's object storage. A VPC without one reaches nothing new.
+#[derive(Clone, Debug)]
+pub struct VpcEndpointClient {
+    service: ::origincloud_core::Service,
+}
+impl VpcEndpointClient {
+    /// Returns a client of `VpcEndpointService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("network", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a gateway endpoint.
+    pub async fn get_vpc_endpoint(
+        &self,
+        mut request: GetVpcEndpointRequest,
+    ) -> ::core::result::Result<VpcEndpoint, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/vpcEndpoints/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists the gateway endpoints in a region, oldest first.
+    pub async fn list_vpc_endpoints(
+        &self,
+        mut request: ListVpcEndpointsRequest,
+    ) -> ::core::result::Result<ListVpcEndpointsResponse, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/vpcEndpoints"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_vpc_endpoints`](Self::list_vpc_endpoints) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_vpc_endpoints(
+        &self,
+        request: ListVpcEndpointsRequest,
+    ) -> ::origincloud_core::Pages<VpcEndpoint> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListVpcEndpointsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_vpc_endpoints(request).await?;
+                    Ok((page.vpc_endpoints, page.next_page_token))
+                }
+            },
+            |request: &mut ListVpcEndpointsRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
+    }
+    /// Creates a gateway endpoint in a VPC for a service. A VPC has at most one
+    /// endpoint per service: a second is refused with `FAILED_PRECONDITION`.
+    /// Refused with `INVALID_ARGUMENT` for a service that isn't offered and for
+    /// a route table of another VPC, and with `FAILED_PRECONDITION` while the
+    /// region doesn't serve the service yet. The operation is done once the
+    /// change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpcEndpoint`] once the change is done.
+    pub async fn create_vpc_endpoint(
+        &self,
+        mut request: CreateVpcEndpointRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<VpcEndpoint>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*/regions/*")?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request.vpc_endpoint.as_ref().unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(&request, &["parent", "vpcEndpoint"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/vpcEndpoints"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.VpcEndpoint",
+            ),
+        )
+    }
+    /// Changes a gateway endpoint's route tables and tags. The operation is
+    /// done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`VpcEndpoint`] once the change is done.
+    pub async fn update_vpc_endpoint(
+        &self,
+        mut request: UpdateVpcEndpointRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<VpcEndpoint>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self
+            .service
+            .relative_name(
+                "vpcEndpoint.name",
+                request.vpc_endpoint.as_ref().map_or("", |m| m.name.as_str()),
+                &["network"],
+            )?;
+        let p0 = ::origincloud_core::path_value(
+            "vpcEndpoint.name",
+            &n0,
+            "projects/*/regions/*/vpcEndpoints/*",
+        )?;
+        if let Some(m) = request.vpc_endpoint.as_mut() {
+            m.name = n0;
+        }
+        let body = ::origincloud_core::json_body(
+            request.vpc_endpoint.as_ref().unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["vpcEndpoint.name", "vpcEndpoint"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::PATCH,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.VpcEndpoint",
+            ),
+        )
+    }
+    /// Deletes a gateway endpoint, detaching it from its route tables. The
+    /// operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_vpc_endpoint(
+        &self,
+        mut request: DeleteVpcEndpointRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/vpcEndpoints/*",
         )?;
         request.name = n0;
         let query = ::origincloud_core::query(&request, &["name"])?;
