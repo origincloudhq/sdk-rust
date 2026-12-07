@@ -10,6 +10,8 @@ pub struct QueryTimeSeriesRequest {
     /// The full name of the resource whose metrics to return, in `parent`: an
     /// instance,
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`,
+    /// a health check,
+    /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/healthChecks/{health_check}`,
     /// a volume,
     /// `//pvs.origincloudapis.eu/projects/{project}/zones/{zone}/volumes/{volume}`,
     /// or a network interface,
@@ -833,15 +835,24 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// Calls `MetricService`.
 ///
 /// The metrics the platform collects for a project's compute instances,
-/// volumes and network interfaces: CPU time, network traffic, and volume
-/// reads and writes. Every metric is a counter, a running total that grows
-/// while the instance runs. A query never returns the raw total: for each
-/// period of the window it asks for, it returns the counter's average
-/// per-second increase over the period (`query_time_series_request::Statistic::Rate`) or its total increase
-/// (`query_time_series_request::Statistic::Increase`). The platform collects a value for each counter every 30
-/// seconds while the instance runs, and keeps the values for 90 days. A
-/// volume or a network interface is measured through the instance it is
-/// attached to, so it has values only while attached to a running instance.
+/// health checks, volumes and network interfaces: CPU time, a health check's
+/// history, network traffic, and volume reads and writes. Every metric is a
+/// counter, a running total that grows while the instance runs. A query
+/// never returns the raw total: for each period of the window it asks for,
+/// it returns the counter's average per-second increase over the period
+/// (`query_time_series_request::Statistic::Rate`) or its total increase (`query_time_series_request::Statistic::Increase`). The platform collects a value
+/// for each counter every 30 seconds while the instance runs, and keeps the
+/// values for 90 days. A volume or a network interface is measured through
+/// the instance it is attached to, so it has values only while attached to a
+/// running instance.
+///
+/// A health check's history is two counters, the seconds it was healthy and
+/// the seconds it was unhealthy: a period's `query_time_series_request::Statistic::Rate` of each is the share of
+/// the period the check was in that state. A share that neither covers had no
+/// data: the check was still deciding or its result had lapsed, which shows as
+/// both rates below one, or no host probed it, such as while its instance was
+/// stopped, which shows as no point. A check's last state is never carried
+/// into a period without data.
 #[derive(Clone, Debug)]
 pub struct MetricClient {
     service: ::origincloud_core::Service,
