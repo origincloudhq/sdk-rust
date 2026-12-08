@@ -2553,8 +2553,8 @@ pub struct DeleteSubnetRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
-/// The network interfaces a network load balancer's listener forwards
-/// connections to, and how their health is checked.
+/// The instances a network load balancer's listener forwards connections to,
+/// chosen by their tags, and how their health is checked.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TargetGroup {
     /// The target group's resource name.
@@ -2567,16 +2567,15 @@ pub struct TargetGroup {
     /// The traffic the targets receive.
     #[prost(enumeration = "target_group::Protocol", tag = "3")]
     pub protocol: i32,
-    /// The port the targets receive traffic on, 1 to 65535, unless a target
-    /// names a port of its own.
+    /// The port the targets receive traffic on, 1 to 65535.
     #[prost(int32, tag = "4")]
     pub port: i32,
     /// How the targets' health is checked. Left out, a TCP check on the
     /// traffic port with every default below.
     #[prost(message, optional, tag = "5")]
     pub health_check: ::core::option::Option<HealthCheck>,
-    /// How long a deregistered target keeps its established connections before
-    /// they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds
+    /// How long a target that leaves the group keeps its established
+    /// connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds
     /// when left out.
     #[prost(message, optional, tag = "6")]
     pub deregistration_delay: ::core::option::Option<
@@ -2595,6 +2594,22 @@ pub struct TargetGroup {
     /// console shows.
     #[prost(btree_map = "string, string", tag = "9")]
     pub tags: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+    /// The tags that choose the group's targets, 1 to 10 pairs, each key and
+    /// value written as an instance's tags are. An instance of the group's
+    /// project is a target when it carries every pair with exactly that value
+    /// and has a network interface attached in the group's VPC; with several
+    /// there, the one with the lowest device index, its boot interface first.
+    /// A stopped instance stays a target, and its health checks take it out of
+    /// rotation. An instance that stops matching, because a tag or the selector
+    /// changed, its interface was detached or it was deleted, is drained for
+    /// the group's `deregistration_delay` and then leaves the group. Anyone who
+    /// may change an instance's tags can make it a target of any group of the
+    /// project that selects them.
+    #[prost(btree_map = "string, string", tag = "10")]
+    pub target_selector: ::prost::alloc::collections::BTreeMap<
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
@@ -2733,39 +2748,30 @@ pub mod health_check {
         }
     }
 }
-/// A network interface registered with a target group.
-#[derive(Clone, PartialEq, ::prost::Message)]
+/// A member of a target group: an instance whose tags match the group's
+/// target selector, through its network interface in the group's VPC. Kept by
+/// the platform; it can't be created, changed or deleted.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Target {
-    /// The target's resource name.
+    /// The target's resource name. It stays the same for as long as the same
+    /// network interface is a member.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
-    /// The network interface that receives the traffic, by its full name: an
-    /// interface of the target group's VPC, in any zone of its region.
+    /// The network interface that receives the traffic, by its full name: the
+    /// matched instance's interface in the target group's VPC. It receives the
+    /// traffic on the target group's port.
     #[prost(string, tag = "2")]
     pub network_interface: ::prost::alloc::string::String,
-    /// The port the interface receives traffic on, 1 to 65535. 0 or not set:
-    /// the target group's port.
-    #[prost(int32, tag = "3")]
-    pub port: i32,
     /// The target's health as its health checks last found it.
     #[prost(message, optional, tag = "4")]
     pub health: ::core::option::Option<TargetHealth>,
-    /// When the target was registered.
+    /// When the instance joined the target group.
     #[prost(message, optional, tag = "5")]
     pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The principal that registered the target, by its full name on iam:
-    /// `//iam.origincloudapis.eu/users/{user}`,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
-    /// or a platform service agent's or service's name when the platform did.
-    #[prost(string, tag = "6")]
-    pub creator: ::prost::alloc::string::String,
-    /// Labels of your own, at most 50. The `origin:name` tag is the name the
-    /// console shows.
-    #[prost(btree_map = "string, string", tag = "7")]
-    pub tags: ::prost::alloc::collections::BTreeMap<
-        ::prost::alloc::string::String,
-        ::prost::alloc::string::String,
-    >,
+    /// The instance whose tags matched the target selector, by its full name:
+    /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.
+    #[prost(string, tag = "8")]
+    pub instance: ::prost::alloc::string::String,
 }
 /// A target's health.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2809,7 +2815,7 @@ pub mod target_health {
         Healthy = 3,
         /// The target fails its health checks and receives no new connections.
         Unhealthy = 4,
-        /// The target is being deregistered: it receives no new connections and
+        /// The target is leaving the group: it receives no new connections and
         /// keeps its established ones until the deregistration delay ends.
         Draining = 5,
         /// The target's health is unknown, for example while its host doesn't
@@ -2886,8 +2892,9 @@ pub struct CreateTargetGroupRequest {
     /// `projects/{project}/regions/{region}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The target group to create: its VPC, protocol and port, and optionally
-    /// its health check, deregistration delay and tags.
+    /// The target group to create: its VPC, protocol, port and target
+    /// selector, and optionally its health check, deregistration delay and
+    /// tags.
     #[prost(message, optional, tag = "2")]
     pub target_group: ::core::option::Option<TargetGroup>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -2901,8 +2908,8 @@ pub struct UpdateTargetGroupRequest {
     /// The target group, by its name, with the fields to change.
     #[prost(message, optional, tag = "1")]
     pub target_group: ::core::option::Option<TargetGroup>,
-    /// The fields to change: `port`, `health_check`, `deregistration_delay`,
-    /// `tags`, or `*`. `health_check` replaces the whole check: a field of it
+    /// The fields to change: `target_selector`, `port`, `health_check`,
+    /// `deregistration_delay`, `tags`, or `*`. `health_check` replaces the whole check: a field of it
     /// left out takes its default.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
@@ -2953,47 +2960,6 @@ pub struct ListTargetsResponse {
     /// The token for the next page; empty on the last one.
     #[prost(string, tag = "2")]
     pub next_page_token: ::prost::alloc::string::String,
-}
-/// The request for CreateTarget.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct CreateTargetRequest {
-    /// The target group to register the target with,
-    /// `projects/{project}/regions/{region}/targetGroups/{target_group}`.
-    #[prost(string, tag = "1")]
-    pub parent: ::prost::alloc::string::String,
-    /// The target to register: its network interface, and optionally its port
-    /// and tags.
-    #[prost(message, optional, tag = "2")]
-    pub target: ::core::option::Option<Target>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of registering the target again.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for UpdateTarget.
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct UpdateTargetRequest {
-    /// The target, by its name, with the fields to change.
-    #[prost(message, optional, tag = "1")]
-    pub target: ::core::option::Option<Target>,
-    /// The fields to change: `tags`, or `*`.
-    #[prost(message, optional, tag = "2")]
-    pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of changing the target again.
-    #[prost(string, tag = "3")]
-    pub request_id: ::prost::alloc::string::String,
-}
-/// The request for DeleteTarget.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct DeleteTargetRequest {
-    /// The target to deregister.
-    #[prost(string, tag = "1")]
-    pub name: ::prost::alloc::string::String,
-    /// A UUID; a repeat with the same id returns the first request's
-    /// operation.
-    #[prost(string, tag = "2")]
-    pub request_id: ::prost::alloc::string::String,
 }
 /// A private network in one region.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -7709,146 +7675,6 @@ impl<'de> serde::Deserialize<'de> for CreateTargetGroupRequest {
             )
     }
 }
-impl serde::Serialize for CreateTargetRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.parent.is_empty() {
-            len += 1;
-        }
-        if self.target.is_some() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct("origincloud.network.v1beta1.CreateTargetRequest", len)?;
-        if !self.parent.is_empty() {
-            struct_ser.serialize_field("parent", &self.parent)?;
-        }
-        if let Some(v) = self.target.as_ref() {
-            struct_ser.serialize_field("target", v)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for CreateTargetRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &["parent", "target", "request_id", "requestId"];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Parent,
-            Target,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "parent" => Ok(GeneratedField::Parent),
-                            "target" => Ok(GeneratedField::Target),
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = CreateTargetRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str("struct origincloud.network.v1beta1.CreateTargetRequest")
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<CreateTargetRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut parent__ = None;
-                let mut target__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Parent => {
-                            if parent__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("parent"));
-                            }
-                            parent__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::Target => {
-                            if target__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("target"));
-                            }
-                            target__ = map_.next_value()?;
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(CreateTargetRequest {
-                    parent: parent__.unwrap_or_default(),
-                    target: target__,
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.CreateTargetRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
 impl serde::Serialize for CreateVpcEndpointRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -11387,130 +11213,6 @@ impl<'de> serde::Deserialize<'de> for DeleteTargetGroupRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.DeleteTargetGroupRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
-impl serde::Serialize for DeleteTargetRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if !self.name.is_empty() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct("origincloud.network.v1beta1.DeleteTargetRequest", len)?;
-        if !self.name.is_empty() {
-            struct_ser.serialize_field("name", &self.name)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for DeleteTargetRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Name,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "name" => Ok(GeneratedField::Name),
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = DeleteTargetRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str("struct origincloud.network.v1beta1.DeleteTargetRequest")
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<DeleteTargetRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut name__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Name => {
-                            if name__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("name"));
-                            }
-                            name__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(DeleteTargetRequest {
-                    name: name__.unwrap_or_default(),
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.DeleteTargetRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -27304,19 +27006,13 @@ impl serde::Serialize for Target {
         if !self.network_interface.is_empty() {
             len += 1;
         }
-        if self.port != 0 {
-            len += 1;
-        }
         if self.health.is_some() {
             len += 1;
         }
         if self.create_time.is_some() {
             len += 1;
         }
-        if !self.creator.is_empty() {
-            len += 1;
-        }
-        if !self.tags.is_empty() {
+        if !self.instance.is_empty() {
             len += 1;
         }
         let mut struct_ser = serializer
@@ -27327,20 +27023,14 @@ impl serde::Serialize for Target {
         if !self.network_interface.is_empty() {
             struct_ser.serialize_field("networkInterface", &self.network_interface)?;
         }
-        if self.port != 0 {
-            struct_ser.serialize_field("port", &self.port)?;
-        }
         if let Some(v) = self.health.as_ref() {
             struct_ser.serialize_field("health", v)?;
         }
         if let Some(v) = self.create_time.as_ref() {
             struct_ser.serialize_field("createTime", v)?;
         }
-        if !self.creator.is_empty() {
-            struct_ser.serialize_field("creator", &self.creator)?;
-        }
-        if !self.tags.is_empty() {
-            struct_ser.serialize_field("tags", &self.tags)?;
+        if !self.instance.is_empty() {
+            struct_ser.serialize_field("instance", &self.instance)?;
         }
         struct_ser.end()
     }
@@ -27355,22 +27045,18 @@ impl<'de> serde::Deserialize<'de> for Target {
             "name",
             "network_interface",
             "networkInterface",
-            "port",
             "health",
             "create_time",
             "createTime",
-            "creator",
-            "tags",
+            "instance",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Name,
             NetworkInterface,
-            Port,
             Health,
             CreateTime,
-            Creator,
-            Tags,
+            Instance,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -27402,13 +27088,11 @@ impl<'de> serde::Deserialize<'de> for Target {
                             "networkInterface" | "network_interface" => {
                                 Ok(GeneratedField::NetworkInterface)
                             }
-                            "port" => Ok(GeneratedField::Port),
                             "health" => Ok(GeneratedField::Health),
                             "createTime" | "create_time" => {
                                 Ok(GeneratedField::CreateTime)
                             }
-                            "creator" => Ok(GeneratedField::Creator),
-                            "tags" => Ok(GeneratedField::Tags),
+                            "instance" => Ok(GeneratedField::Instance),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -27431,11 +27115,9 @@ impl<'de> serde::Deserialize<'de> for Target {
             {
                 let mut name__ = None;
                 let mut network_interface__ = None;
-                let mut port__ = None;
                 let mut health__ = None;
                 let mut create_time__ = None;
-                let mut creator__ = None;
-                let mut tags__ = None;
+                let mut instance__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -27452,16 +27134,6 @@ impl<'de> serde::Deserialize<'de> for Target {
                             }
                             network_interface__ = Some(map_.next_value()?);
                         }
-                        GeneratedField::Port => {
-                            if port__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("port"));
-                            }
-                            port__ = Some(
-                                map_
-                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
-                                    .0,
-                            );
-                        }
                         GeneratedField::Health => {
                             if health__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("health"));
@@ -27474,19 +27146,11 @@ impl<'de> serde::Deserialize<'de> for Target {
                             }
                             create_time__ = map_.next_value()?;
                         }
-                        GeneratedField::Creator => {
-                            if creator__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("creator"));
+                        GeneratedField::Instance => {
+                            if instance__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("instance"));
                             }
-                            creator__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::Tags => {
-                            if tags__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("tags"));
-                            }
-                            tags__ = Some(
-                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
-                            );
+                            instance__ = Some(map_.next_value()?);
                         }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
@@ -27496,11 +27160,9 @@ impl<'de> serde::Deserialize<'de> for Target {
                 Ok(Target {
                     name: name__.unwrap_or_default(),
                     network_interface: network_interface__.unwrap_or_default(),
-                    port: port__.unwrap_or_default(),
                     health: health__,
                     create_time: create_time__,
-                    creator: creator__.unwrap_or_default(),
-                    tags: tags__.unwrap_or_default(),
+                    instance: instance__.unwrap_or_default(),
                 })
             }
         }
@@ -27547,6 +27209,9 @@ impl serde::Serialize for TargetGroup {
         if !self.tags.is_empty() {
             len += 1;
         }
+        if !self.target_selector.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.network.v1beta1.TargetGroup", len)?;
         if !self.name.is_empty() {
@@ -27580,6 +27245,9 @@ impl serde::Serialize for TargetGroup {
         if !self.tags.is_empty() {
             struct_ser.serialize_field("tags", &self.tags)?;
         }
+        if !self.target_selector.is_empty() {
+            struct_ser.serialize_field("targetSelector", &self.target_selector)?;
+        }
         struct_ser.end()
     }
 }
@@ -27602,6 +27270,8 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
             "createTime",
             "creator",
             "tags",
+            "target_selector",
+            "targetSelector",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -27614,6 +27284,7 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
             CreateTime,
             Creator,
             Tags,
+            TargetSelector,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -27656,6 +27327,9 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
                             }
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
+                            "targetSelector" | "target_selector" => {
+                                Ok(GeneratedField::TargetSelector)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -27688,6 +27362,7 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut tags__ = None;
+                let mut target_selector__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -27756,6 +27431,16 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
                                 map_.next_value::<std::collections::BTreeMap<_, _>>()?,
                             );
                         }
+                        GeneratedField::TargetSelector => {
+                            if target_selector__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("targetSelector"),
+                                );
+                            }
+                            target_selector__ = Some(
+                                map_.next_value::<std::collections::BTreeMap<_, _>>()?,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -27771,6 +27456,7 @@ impl<'de> serde::Deserialize<'de> for TargetGroup {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
+                    target_selector: target_selector__.unwrap_or_default(),
                 })
             }
         }
@@ -30128,154 +29814,6 @@ impl<'de> serde::Deserialize<'de> for UpdateTargetGroupRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.UpdateTargetGroupRequest",
-                FIELDS,
-                GeneratedVisitor,
-            )
-    }
-}
-impl serde::Serialize for UpdateTargetRequest {
-    #[allow(deprecated)]
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct;
-        let mut len = 0;
-        if self.target.is_some() {
-            len += 1;
-        }
-        if self.update_mask.is_some() {
-            len += 1;
-        }
-        if !self.request_id.is_empty() {
-            len += 1;
-        }
-        let mut struct_ser = serializer
-            .serialize_struct("origincloud.network.v1beta1.UpdateTargetRequest", len)?;
-        if let Some(v) = self.target.as_ref() {
-            struct_ser.serialize_field("target", v)?;
-        }
-        if let Some(v) = self.update_mask.as_ref() {
-            struct_ser.serialize_field("updateMask", v)?;
-        }
-        if !self.request_id.is_empty() {
-            struct_ser.serialize_field("requestId", &self.request_id)?;
-        }
-        struct_ser.end()
-    }
-}
-impl<'de> serde::Deserialize<'de> for UpdateTargetRequest {
-    #[allow(deprecated)]
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        const FIELDS: &[&str] = &[
-            "target",
-            "update_mask",
-            "updateMask",
-            "request_id",
-            "requestId",
-        ];
-        #[allow(clippy::enum_variant_names)]
-        enum GeneratedField {
-            Target,
-            UpdateMask,
-            RequestId,
-            __SkipField__,
-        }
-        impl<'de> serde::Deserialize<'de> for GeneratedField {
-            fn deserialize<D>(
-                deserializer: D,
-            ) -> std::result::Result<GeneratedField, D::Error>
-            where
-                D: serde::Deserializer<'de>,
-            {
-                struct GeneratedVisitor;
-                impl serde::de::Visitor<'_> for GeneratedVisitor {
-                    type Value = GeneratedField;
-                    fn expecting(
-                        &self,
-                        formatter: &mut std::fmt::Formatter<'_>,
-                    ) -> std::fmt::Result {
-                        write!(formatter, "expected one of: {:?}", & FIELDS)
-                    }
-                    #[allow(unused_variables)]
-                    fn visit_str<E>(
-                        self,
-                        value: &str,
-                    ) -> std::result::Result<GeneratedField, E>
-                    where
-                        E: serde::de::Error,
-                    {
-                        match value {
-                            "target" => Ok(GeneratedField::Target),
-                            "updateMask" | "update_mask" => {
-                                Ok(GeneratedField::UpdateMask)
-                            }
-                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
-                            _ => Ok(GeneratedField::__SkipField__),
-                        }
-                    }
-                }
-                deserializer.deserialize_identifier(GeneratedVisitor)
-            }
-        }
-        struct GeneratedVisitor;
-        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
-            type Value = UpdateTargetRequest;
-            fn expecting(
-                &self,
-                formatter: &mut std::fmt::Formatter<'_>,
-            ) -> std::fmt::Result {
-                formatter
-                    .write_str("struct origincloud.network.v1beta1.UpdateTargetRequest")
-            }
-            fn visit_map<V>(
-                self,
-                mut map_: V,
-            ) -> std::result::Result<UpdateTargetRequest, V::Error>
-            where
-                V: serde::de::MapAccess<'de>,
-            {
-                let mut target__ = None;
-                let mut update_mask__ = None;
-                let mut request_id__ = None;
-                while let Some(k) = map_.next_key()? {
-                    match k {
-                        GeneratedField::Target => {
-                            if target__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("target"));
-                            }
-                            target__ = map_.next_value()?;
-                        }
-                        GeneratedField::UpdateMask => {
-                            if update_mask__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("updateMask"));
-                            }
-                            update_mask__ = map_.next_value()?;
-                        }
-                        GeneratedField::RequestId => {
-                            if request_id__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("requestId"));
-                            }
-                            request_id__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::__SkipField__ => {
-                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                Ok(UpdateTargetRequest {
-                    target: target__,
-                    update_mask: update_mask__,
-                    request_id: request_id__.unwrap_or_default(),
-                })
-            }
-        }
-        deserializer
-            .deserialize_struct(
-                "origincloud.network.v1beta1.UpdateTargetRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -36761,10 +36299,11 @@ impl SubnetClient {
 }
 /// Calls `TargetGroupService`.
 ///
-/// Target groups: the network interfaces a network load balancer sends a
-/// listener's connections to, the port they serve on and how their health is
-/// checked. A target group belongs to one VPC; its targets are network
-/// interfaces of that VPC in any zone of its region.
+/// Target groups: the instances a network load balancer sends a listener's
+/// connections to, chosen by their tags, the port they serve on and how their
+/// health is checked. A target group belongs to one VPC; its targets are the
+/// network interfaces in that VPC of the project's instances whose tags match
+/// the group's target selector.
 #[derive(Clone, Debug)]
 pub struct TargetGroupClient {
     service: ::origincloud_core::Service,
@@ -36846,7 +36385,7 @@ impl TargetGroupClient {
     }
     /// Creates a target group in a VPC of the same project and region.
     /// Refused with `INVALID_ARGUMENT` naming the field for a value out of its
-    /// range, and once the project's or organization's `max_target_groups`
+    /// range or a missing target selector, and once the project's or organization's `max_target_groups`
     /// quota is used up, 20 by default. The operation is done once the change
     /// is recorded.
     ///
@@ -36884,11 +36423,12 @@ impl TargetGroupClient {
             ),
         )
     }
-    /// Changes a target group's port, health check, deregistration delay and
-    /// tags. Its VPC and protocol never change. Targets without a port of their
-    /// own move to the new port; a change that would give two targets the same
-    /// network interface and port is refused with `FAILED_PRECONDITION`. The
-    /// operation is done once the change is recorded.
+    /// Changes a target group's target selector, port, health check,
+    /// deregistration delay and tags. Its VPC and protocol never change. Every
+    /// target moves to a new port. A new target selector takes effect within
+    /// seconds: instances it no longer matches are drained and leave the group,
+    /// instances it newly matches join it. The operation is done once the
+    /// change is recorded.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`TargetGroup`] once the change is done.
     pub async fn update_target_group(
@@ -36939,7 +36479,7 @@ impl TargetGroupClient {
             ),
         )
     }
-    /// Deletes a target group and deregisters its targets. Refused with
+    /// Deletes a target group and its targets. Refused with
     /// `FAILED_PRECONDITION` while a network load balancer's listener forwards to
     /// it. The operation is done once the change is recorded.
     ///
@@ -36980,8 +36520,11 @@ impl TargetGroupClient {
 }
 /// Calls `TargetService`.
 ///
-/// Targets: the network interfaces registered with a target group. Creating
-/// a target registers the interface; deleting it deregisters the interface.
+/// Targets: the members of a target group. The platform keeps them in step
+/// with the group's target selector: every instance of the group's project
+/// whose tags match the selector is a target, through its network interface
+/// in the group's VPC. A target can't be created, changed or deleted: tag an
+/// instance to make it a target, and remove the tag to drain it out.
 #[derive(Clone, Debug)]
 pub struct TargetClient {
     service: ::origincloud_core::Service,
@@ -37063,138 +36606,6 @@ impl TargetClient {
             |request: &mut ListTargetsRequest, token: ::std::string::String| {
                 request.page_token = token;
             },
-        )
-    }
-    /// Registers a network interface with a target group. The interface has to
-    /// be in the target group's VPC, in any zone of its region. Registering an
-    /// interface and port the group has already is refused with
-    /// `FAILED_PRECONDITION`. A target group holds at most 100 targets by
-    /// default, as the `max_targets_per_target_group` quota sets; more are
-    /// refused with `INVALID_ARGUMENT`. The operation is done once the change
-    /// is recorded.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Target`] once the change is done.
-    pub async fn create_target(
-        &self,
-        mut request: CreateTargetRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<Target>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "parent",
-            &n0,
-            "projects/*/regions/*/targetGroups/*",
-        )?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request.target.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "target"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/targets"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.Target",
-            ),
-        )
-    }
-    /// Changes a target's tags; its interface and port never change. The
-    /// operation is done once the change is recorded.
-    ///
-    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Target`] once the change is done.
-    pub async fn update_target(
-        &self,
-        mut request: UpdateTargetRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<Target>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self
-            .service
-            .relative_name(
-                "target.name",
-                request.target.as_ref().map_or("", |m| m.name.as_str()),
-                &["network"],
-            )?;
-        let p0 = ::origincloud_core::path_value(
-            "target.name",
-            &n0,
-            "projects/*/regions/*/targetGroups/*/targets/*",
-        )?;
-        if let Some(m) = request.target.as_mut() {
-            m.name = n0;
-        }
-        let body = ::origincloud_core::json_body(
-            request.target.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["target.name", "target"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::PATCH,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "origincloud.network.v1beta1.Target",
-            ),
-        )
-    }
-    /// Deregisters a target from its target group. The operation is done once
-    /// the change is recorded.
-    ///
-    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
-    pub async fn delete_target(
-        &self,
-        mut request: DeleteTargetRequest,
-    ) -> ::core::result::Result<
-        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
-        ::origincloud_core::Error,
-    > {
-        if request.request_id.is_empty() {
-            request.request_id = ::origincloud_core::new_request_id();
-        }
-        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
-        let p0 = ::origincloud_core::path_value(
-            "name",
-            &n0,
-            "projects/*/regions/*/targetGroups/*/targets/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
-        let operation = self.service.call(call).await?;
-        Ok(
-            ::origincloud_core::Operation::new(
-                self.service.clone(),
-                operation,
-                "google.protobuf.Empty",
-            ),
         )
     }
 }
