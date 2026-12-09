@@ -26,9 +26,11 @@ pub struct QueryTimeSeriesRequest {
     /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
-    /// The metrics to return, such as `oc_compute_instance_cpu_seconds_total`,
-    /// at least one, each one the resource's kind may be queried on. A metric
-    /// of another kind of resource is refused with `INVALID_ARGUMENT`.
+    /// The metrics to return, such as
+    /// `compute.origincloudapis.eu/instance/cpu_seconds`, at least one, each
+    /// one the resource's kind may be queried on. A metric of another kind of
+    /// resource, or a name that isn't a metric, is refused with
+    /// `INVALID_ARGUMENT`.
     #[prost(string, repeated, tag = "3")]
     pub metrics: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// The start of the window: the first point is at it.
@@ -104,7 +106,8 @@ pub struct QueryTimeSeriesResponse {
 /// A metric of one resource over the window: its points, in time order.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TimeSeries {
-    /// The metric, as asked.
+    /// The metric, as asked, such as
+    /// `compute.origincloudapis.eu/instance/cpu_seconds`.
     #[prost(string, tag = "1")]
     pub metric: ::prost::alloc::string::String,
     /// The resource's full name, as asked.
@@ -845,8 +848,12 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// The metrics the platform collects for a project's compute instances,
 /// health checks, volumes, network interfaces and network load balancers: CPU
 /// time, a health check's history, network traffic, volume reads and writes,
-/// and a load balancer's connections, bytes and targets' health. Every metric
-/// is a
+/// and a load balancer's connections, bytes and targets' health.
+///
+/// A metric is named `{service host}/{resource type}/{counter}`, such as
+/// `network.origincloudapis.eu/network_load_balancer/new_connections`: the
+/// host of the service that owns the resource the metric describes, that
+/// resource's kind in snake_case, and what is counted. Every metric is a
 /// counter, a running total that grows while the instance runs. A query
 /// never returns the raw total: for each period of the window it asks for,
 /// it returns the counter's average per-second increase over the period
