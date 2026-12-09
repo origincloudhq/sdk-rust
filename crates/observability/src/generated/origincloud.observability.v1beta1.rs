@@ -22,8 +22,10 @@ pub struct QueryTimeSeriesRequest {
     /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}/listeners/{listener}`,
     /// a target group,
     /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`,
-    /// or a target,
-    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`.
+    /// a target,
+    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`,
+    /// or a bucket,
+    /// `//objectstorage.origincloudapis.eu/projects/{project}/regions/{region}/buckets/{bucket}`.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
     /// The metrics to return, such as
@@ -113,8 +115,10 @@ pub struct TimeSeries {
     /// The resource's full name, as asked.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
-    /// The unit of the counter: `seconds`, `bytes`, `operations` or
-    /// `connections`. A `query_time_series_request::Statistic::Rate` of a `bytes` counter is bytes per second.
+    /// The unit of the counter: `seconds`, `bytes`, `operations`,
+    /// `connections`, `requests` or `byte_seconds`. A `query_time_series_request::Statistic::Rate` of a `bytes`
+    /// counter is bytes per second, and of a `byte_seconds` counter the
+    /// average bytes stored.
     #[prost(string, tag = "3")]
     pub unit: ::prost::alloc::string::String,
     /// The points, one per period that has values, in time order. Empty when
@@ -846,9 +850,10 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// Calls `MetricService`.
 ///
 /// The metrics the platform collects for a project's compute instances,
-/// health checks, volumes, network interfaces and network load balancers: CPU
-/// time, a health check's history, network traffic, volume reads and writes,
-/// and a load balancer's connections, bytes and targets' health.
+/// health checks, volumes, network interfaces, network load balancers and
+/// Object Storage buckets: CPU time, a health check's history, network
+/// traffic, volume reads and writes, a load balancer's connections, bytes and
+/// targets' health, and a bucket's requests, traffic and stored bytes.
 ///
 /// A metric is named `{service host}/{resource type}/{counter}`, such as
 /// `network.origincloudapis.eu/network_load_balancer/new_connections`: the
@@ -877,6 +882,13 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// forward to it. A target's healthy and unhealthy seconds work like a
 /// health check's history: on a target group, a period's `query_time_series_request::Statistic::Rate` is the
 /// average number of healthy (or unhealthy) targets.
+///
+/// A bucket's metrics are answered with the sum over all its series: its
+/// requests over every operation class and status class, its traffic over
+/// both networks, each counted by every gateway that served the bucket. Its
+/// stored bytes are a counter of byte-seconds, sampled at least every 5
+/// minutes: a period's `query_time_series_request::Statistic::Increase` divided by 2^30 and by the period's seconds
+/// is the average GiB stored in it.
 #[derive(Clone, Debug)]
 pub struct MetricClient {
     service: ::origincloud_core::Service,
