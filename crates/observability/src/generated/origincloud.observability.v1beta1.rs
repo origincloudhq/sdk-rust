@@ -14,13 +14,21 @@ pub struct QueryTimeSeriesRequest {
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/healthChecks/{health_check}`,
     /// a volume,
     /// `//pvs.origincloudapis.eu/projects/{project}/zones/{zone}/volumes/{volume}`,
-    /// or a network interface,
-    /// `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`.
+    /// a network interface,
+    /// `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`,
+    /// a network load balancer,
+    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`,
+    /// a listener,
+    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}/listeners/{listener}`,
+    /// a target group,
+    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`,
+    /// or a target,
+    /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
     /// The metrics to return, such as `oc_compute_instance_cpu_seconds_total`,
-    /// at least one. A metric of another kind of resource returns a series
-    /// without points.
+    /// at least one, each one the resource's kind may be queried on. A metric
+    /// of another kind of resource is refused with `INVALID_ARGUMENT`.
     #[prost(string, repeated, tag = "3")]
     pub metrics: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// The start of the window: the first point is at it.
@@ -102,8 +110,8 @@ pub struct TimeSeries {
     /// The resource's full name, as asked.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
-    /// The unit of the counter, such as `seconds` or `bytes`: a `query_time_series_request::Statistic::Rate` of a
-    /// `bytes` counter is bytes per second.
+    /// The unit of the counter: `seconds`, `bytes`, `operations` or
+    /// `connections`. A `query_time_series_request::Statistic::Rate` of a `bytes` counter is bytes per second.
     #[prost(string, tag = "3")]
     pub unit: ::prost::alloc::string::String,
     /// The points, one per period that has values, in time order. Empty when
@@ -835,8 +843,10 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// Calls `MetricService`.
 ///
 /// The metrics the platform collects for a project's compute instances,
-/// health checks, volumes and network interfaces: CPU time, a health check's
-/// history, network traffic, and volume reads and writes. Every metric is a
+/// health checks, volumes, network interfaces and network load balancers: CPU
+/// time, a health check's history, network traffic, volume reads and writes,
+/// and a load balancer's connections, bytes and targets' health. Every metric
+/// is a
 /// counter, a running total that grows while the instance runs. A query
 /// never returns the raw total: for each period of the window it asks for,
 /// it returns the counter's average per-second increase over the period
@@ -853,6 +863,13 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// both rates below one, or no host probed it, such as while its instance was
 /// stopped, which shows as no point. A check's last state is never carried
 /// into a period without data.
+///
+/// A load balancer's metrics are counted per target and listener. A load
+/// balancer, a listener or a target group is answered with the sum of its
+/// targets' series, and a target with the sum over the listeners that
+/// forward to it. A target's healthy and unhealthy seconds work like a
+/// health check's history: on a target group, a period's `query_time_series_request::Statistic::Rate` is the
+/// average number of healthy (or unhealthy) targets.
 #[derive(Clone, Debug)]
 pub struct MetricClient {
     service: ::origincloud_core::Service,
