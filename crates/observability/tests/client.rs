@@ -38,7 +38,7 @@ fn at(seconds: i64) -> Option<Timestamp> {
 fn query() -> QueryTimeSeriesRequest {
     QueryTimeSeriesRequest {
         parent: "projects/p".to_owned(),
-        resource: INSTANCE.to_owned(),
+        resources: vec![INSTANCE.to_owned()],
         metrics: vec![
             "oc_compute_instance_cpu_seconds_total".to_owned(),
             "oc_compute_instance_network_receive_bytes_total".to_owned(),
@@ -50,6 +50,7 @@ fn query() -> QueryTimeSeriesRequest {
             nanos: 0,
         }),
         statistic: query_time_series_request::Statistic::Rate.into(),
+        label_filters: Vec::new(),
     }
 }
 
@@ -97,7 +98,7 @@ async fn query_time_series_sends_every_field_in_the_query() {
     assert_eq!(queried.method, "GET");
     assert_eq!(queried.path, "/v1beta1/projects/p/timeSeries:query");
     assert!(queried.body.is_empty(), "{queried:?}");
-    assert_eq!(queried.query_values("resource"), [INSTANCE]);
+    assert_eq!(queried.query_values("resources"), [INSTANCE]);
     assert_eq!(
         queried.query_values("metrics"),
         [
