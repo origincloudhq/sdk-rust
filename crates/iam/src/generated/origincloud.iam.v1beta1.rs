@@ -1420,15 +1420,35 @@ pub struct GetUserRequest {
 /// The request for LookupUser.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct LookupUserRequest {
-    /// The email address the user's account has verified, matched exactly,
-    /// case aside.
-    #[prost(string, tag = "1")]
-    pub email: ::prost::alloc::string::String,
     /// The full name of the organization the caller looks the user up for,
-    /// where it needs `iam.role.assign`:
+    /// where it needs `iam.role.assign` to look up by `email` and
+    /// `iam.member.list` to look up by `member`:
     /// `//resourcemanager.origincloudapis.eu/organizations/{organization}`.
     #[prost(string, tag = "2")]
     pub organization: ::prost::alloc::string::String,
+    /// Whom to look up: exactly one of these.
+    #[prost(oneof = "lookup_user_request::Key", tags = "1, 3")]
+    pub key: ::core::option::Option<lookup_user_request::Key>,
+}
+/// Nested message and enum types in `LookupUserRequest`.
+pub mod lookup_user_request {
+    /// Whom to look up: exactly one of these.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Key {
+        /// The email address the user's account has verified, matched exactly,
+        /// case aside. Looking a user up by it needs `iam.role.assign` on
+        /// `organization`.
+        #[prost(string, tag = "1")]
+        Email(::prost::alloc::string::String),
+        /// The user's full name, `//iam.origincloudapis.eu/users/{user}`, whose
+        /// email address to answer. Looking a user up by it needs
+        /// `iam.member.list` on `organization`, and finds only a user who holds
+        /// an active role binding there. A service account or a service agent is
+        /// refused: their names are read with GetServiceAccount and from their
+        /// id.
+        #[prost(string, tag = "3")]
+        Member(::prost::alloc::string::String),
+    }
 }
 /// The request for ActivatePendingRoleBindings.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -7745,19 +7765,26 @@ impl serde::Serialize for LookupUserRequest {
     {
         use serde::ser::SerializeStruct;
         let mut len = 0;
-        if !self.email.is_empty() {
+        if !self.organization.is_empty() {
             len += 1;
         }
-        if !self.organization.is_empty() {
+        if self.key.is_some() {
             len += 1;
         }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.LookupUserRequest", len)?;
-        if !self.email.is_empty() {
-            struct_ser.serialize_field("email", &self.email)?;
-        }
         if !self.organization.is_empty() {
             struct_ser.serialize_field("organization", &self.organization)?;
+        }
+        if let Some(v) = self.key.as_ref() {
+            match v {
+                lookup_user_request::Key::Email(v) => {
+                    struct_ser.serialize_field("email", v)?;
+                }
+                lookup_user_request::Key::Member(v) => {
+                    struct_ser.serialize_field("member", v)?;
+                }
+            }
         }
         struct_ser.end()
     }
@@ -7768,11 +7795,12 @@ impl<'de> serde::Deserialize<'de> for LookupUserRequest {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["email", "organization"];
+        const FIELDS: &[&str] = &["organization", "email", "member"];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
-            Email,
             Organization,
+            Email,
+            Member,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -7800,8 +7828,9 @@ impl<'de> serde::Deserialize<'de> for LookupUserRequest {
                         E: serde::de::Error,
                     {
                         match value {
-                            "email" => Ok(GeneratedField::Email),
                             "organization" => Ok(GeneratedField::Organization),
+                            "email" => Ok(GeneratedField::Email),
+                            "member" => Ok(GeneratedField::Member),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7825,16 +7854,10 @@ impl<'de> serde::Deserialize<'de> for LookupUserRequest {
             where
                 V: serde::de::MapAccess<'de>,
             {
-                let mut email__ = None;
                 let mut organization__ = None;
+                let mut key__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
-                        GeneratedField::Email => {
-                            if email__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("email"));
-                            }
-                            email__ = Some(map_.next_value()?);
-                        }
                         GeneratedField::Organization => {
                             if organization__.is_some() {
                                 return Err(
@@ -7843,14 +7866,30 @@ impl<'de> serde::Deserialize<'de> for LookupUserRequest {
                             }
                             organization__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Email => {
+                            if key__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("email"));
+                            }
+                            key__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(lookup_user_request::Key::Email);
+                        }
+                        GeneratedField::Member => {
+                            if key__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("member"));
+                            }
+                            key__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(lookup_user_request::Key::Member);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
                     }
                 }
                 Ok(LookupUserRequest {
-                    email: email__.unwrap_or_default(),
                     organization: organization__.unwrap_or_default(),
+                    key: key__,
                 })
             }
         }
@@ -12304,7 +12343,9 @@ impl ServiceAccountKeyClient {
 /// or by their own id; the role bindings they hold are listed by
 /// ListRoleBindings with the parent `organizations/-`. Anyone who may grant
 /// roles in an organization can look a user up by email address, to name
-/// them in a role binding. A client calls ActivatePendingRoleBindings once a
+/// them in a role binding; anyone who may read an organization's role
+/// bindings can look up the email address of a user bound in it, to show who
+/// a member is. A client calls ActivatePendingRoleBindings once a
 /// user has signed in, so the role bindings pending for their address become
 /// theirs.
 #[derive(Clone, Debug)]
@@ -12347,13 +12388,28 @@ impl UserClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Looks up the user whose account has verified an email address, and
-    /// answers them with their `name` and their full name, `member`, which is
-    /// how a role binding names them. Needs `iam.role.assign` on
-    /// `organization`, the permission a binding of the user needs anyway.
-    /// Refused with `NOT_FOUND` when no enabled account has verified the
-    /// address, and with `CONFLICT` when more than one has. The answer leaves
-    /// `given_name` and `family_name` empty: only the user reads those.
+    /// Looks up a user in one of two directions, by exactly one of `email` and
+    /// `member`, always for `organization`:
+    ///
+    /// - By `email`, the address the user's account has verified: answers the
+    ///    user with their `name`, their full name `member`, which is how a role
+    ///    binding names them, and the address. Needs `iam.role.assign` on
+    ///    `organization`, the permission a binding of the user needs anyway.
+    ///    Refused with `NOT_FOUND` when no enabled account has verified the
+    ///    address, and with `CONFLICT` when more than one has.
+    /// - By `member`, the user's full name: answers the user's `name`,
+    ///    `member`, `email` and `email_verified`, so a client can show who a
+    ///    role binding's member, a creator or an audit entry's subject is.
+    ///    Needs `iam.member.list` on `organization`, the permission that reads
+    ///    its role bindings. Answered only for a user who holds an active role
+    ///    binding in the organization, at any of its scopes: the organization,
+    ///    one of its projects or one of its service accounts. Any other user is
+    ///    `NOT_FOUND`, worded as for an id no account has, so the answer never
+    ///    says whether an account exists.
+    ///
+    /// Either way only the email address is answered: `given_name` and
+    /// `family_name` stay empty, since only the user reads those. Neither or
+    /// both of `email` and `member` is refused with `BAD_REQUEST`.
     pub async fn lookup_user(
         &self,
         request: LookupUserRequest,
