@@ -4,11 +4,11 @@
 /// The request for QueryTimeSeries.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QueryTimeSeriesRequest {
-    /// The project the resource is in, `projects/{project}`.
+    /// The project the resources are in, `projects/{project}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The full name of the resource whose metrics to return, in `parent`: an
-    /// instance,
+    /// The full names of the resources whose metrics to return, 1 to 20, each
+    /// in `parent` and none twice: an instance,
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`,
     /// a health check,
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/healthChecks/{health_check}`,
@@ -26,30 +26,57 @@ pub struct QueryTimeSeriesRequest {
     /// `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`,
     /// or a bucket,
     /// `//objectstorage.origincloudapis.eu/projects/{project}/regions/{region}/buckets/{bucket}`.
-    #[prost(string, tag = "2")]
-    pub resource: ::prost::alloc::string::String,
+    /// More than 20, one named twice, or one outside `parent` is refused with
+    /// `INVALID_ARGUMENT`. In REST, repeat the query parameter: `resources=…&resources=…`.
+    #[prost(string, repeated, tag = "2")]
+    pub resources: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// The metrics to return, such as
-    /// `compute.origincloudapis.eu/instance/cpu_seconds`, at least one, each
-    /// one the resource's kind may be queried on. A metric of another kind of
-    /// resource, or a name that isn't a metric, is refused with
-    /// `INVALID_ARGUMENT`.
+    /// `compute.origincloudapis.eu/instance/cpu_seconds`, at least one. Each
+    /// is answered for every resource of a kind it may be queried on and left
+    /// out for the others. A metric that may be queried on none of the
+    /// resources, or a name that isn't a metric, is refused with
+    /// `INVALID_ARGUMENT`, naming it.
     #[prost(string, repeated, tag = "3")]
     pub metrics: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// The start of the window: the first point is at it.
+    /// The start of the window: the first point covers the first period after
+    /// it, and ends one `period` after it. No point covers time before it.
     #[prost(message, optional, tag = "4")]
     pub start_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The end of the window, not before `start_time`.
+    /// The end of the window, at least one `period` after `start_time`. The
+    /// last point ends at the last whole period's end at or before it: a
+    /// window that isn't a multiple of `period` drops its last, partial
+    /// period.
     #[prost(message, optional, tag = "5")]
     pub end_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The length of each period, in whole seconds, at least one: the points
-    /// are this far apart, and each covers the period that ends at it. A
-    /// value is collected every 30 seconds and a point needs two inside its
-    /// period, so a period under 60 seconds often has none.
+    /// The length of each period, in whole seconds, at least one and not
+    /// longer than the window, or the query is refused with
+    /// `INVALID_ARGUMENT`. The window has its length divided by the period,
+    /// rounded down, periods. The points are this far apart, and each covers
+    /// the period that ends at it. A value is collected every 30 seconds and a
+    /// point needs two inside its period, so a period under 60 seconds often
+    /// has none.
     #[prost(message, optional, tag = "6")]
     pub period: ::core::option::Option<::origincloud_core::protobuf::Duration>,
     /// How each point is computed.
     #[prost(enumeration = "query_time_series_request::Statistic", tag = "7")]
     pub statistic: i32,
+    /// The label values to select, each `{label}={value}`, such as
+    /// `network=internet`: only the series carrying every one of them are
+    /// read, and each answer is still one series per resource and metric,
+    /// summed over the labels not selected. Empty selects all of them.
+    ///
+    /// Each label is one every metric asked has, given once, with one of its
+    /// values: a bucket's `requests` have `operation_class` (`read`, `write`,
+    /// `list` or `delete`) and `status_class` (`2xx`, `3xx`, `4xx` or `5xx`),
+    /// its `received_bytes` and `sent_bytes` have `network` (`internet` or
+    /// `platform`), and no other metric has labels. A label a metric asked
+    /// doesn't have, a value it doesn't take, a label given twice or an entry
+    /// without `=` is refused with `INVALID_ARGUMENT`, naming the label and the
+    /// metric. So a query that filters on `network` asks for a bucket's
+    /// traffic alone. In REST, repeat the query parameter:
+    /// `labelFilters=network=internet`.
+    #[prost(string, repeated, tag = "8")]
+    pub label_filters: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// Nested message and enum types in `QueryTimeSeriesRequest`.
 pub mod query_time_series_request {
@@ -101,7 +128,8 @@ pub mod query_time_series_request {
 /// The response for QueryTimeSeries.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct QueryTimeSeriesResponse {
-    /// One series per metric asked, in the order asked.
+    /// One series for each resource asked and each metric asked that may be
+    /// queried on it: ordered by resource as asked, then by metric as asked.
     #[prost(message, repeated, tag = "1")]
     pub time_series: ::prost::alloc::vec::Vec<TimeSeries>,
 }
@@ -272,7 +300,7 @@ impl serde::Serialize for QueryTimeSeriesRequest {
         if !self.parent.is_empty() {
             len += 1;
         }
-        if !self.resource.is_empty() {
+        if !self.resources.is_empty() {
             len += 1;
         }
         if !self.metrics.is_empty() {
@@ -290,6 +318,9 @@ impl serde::Serialize for QueryTimeSeriesRequest {
         if self.statistic != 0 {
             len += 1;
         }
+        if !self.label_filters.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.observability.v1beta1.QueryTimeSeriesRequest",
@@ -298,8 +329,8 @@ impl serde::Serialize for QueryTimeSeriesRequest {
         if !self.parent.is_empty() {
             struct_ser.serialize_field("parent", &self.parent)?;
         }
-        if !self.resource.is_empty() {
-            struct_ser.serialize_field("resource", &self.resource)?;
+        if !self.resources.is_empty() {
+            struct_ser.serialize_field("resources", &self.resources)?;
         }
         if !self.metrics.is_empty() {
             struct_ser.serialize_field("metrics", &self.metrics)?;
@@ -320,6 +351,9 @@ impl serde::Serialize for QueryTimeSeriesRequest {
                 ))?;
             struct_ser.serialize_field("statistic", &v)?;
         }
+        if !self.label_filters.is_empty() {
+            struct_ser.serialize_field("labelFilters", &self.label_filters)?;
+        }
         struct_ser.end()
     }
 }
@@ -331,7 +365,7 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
     {
         const FIELDS: &[&str] = &[
             "parent",
-            "resource",
+            "resources",
             "metrics",
             "start_time",
             "startTime",
@@ -339,16 +373,19 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
             "endTime",
             "period",
             "statistic",
+            "label_filters",
+            "labelFilters",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Parent,
-            Resource,
+            Resources,
             Metrics,
             StartTime,
             EndTime,
             Period,
             Statistic,
+            LabelFilters,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -377,12 +414,15 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
                     {
                         match value {
                             "parent" => Ok(GeneratedField::Parent),
-                            "resource" => Ok(GeneratedField::Resource),
+                            "resources" => Ok(GeneratedField::Resources),
                             "metrics" => Ok(GeneratedField::Metrics),
                             "startTime" | "start_time" => Ok(GeneratedField::StartTime),
                             "endTime" | "end_time" => Ok(GeneratedField::EndTime),
                             "period" => Ok(GeneratedField::Period),
                             "statistic" => Ok(GeneratedField::Statistic),
+                            "labelFilters" | "label_filters" => {
+                                Ok(GeneratedField::LabelFilters)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -410,12 +450,13 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
                 V: serde::de::MapAccess<'de>,
             {
                 let mut parent__ = None;
-                let mut resource__ = None;
+                let mut resources__ = None;
                 let mut metrics__ = None;
                 let mut start_time__ = None;
                 let mut end_time__ = None;
                 let mut period__ = None;
                 let mut statistic__ = None;
+                let mut label_filters__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Parent => {
@@ -424,11 +465,11 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
                             }
                             parent__ = Some(map_.next_value()?);
                         }
-                        GeneratedField::Resource => {
-                            if resource__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("resource"));
+                        GeneratedField::Resources => {
+                            if resources__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("resources"));
                             }
-                            resource__ = Some(map_.next_value()?);
+                            resources__ = Some(map_.next_value()?);
                         }
                         GeneratedField::Metrics => {
                             if metrics__.is_some() {
@@ -463,6 +504,14 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
                                     as i32,
                             );
                         }
+                        GeneratedField::LabelFilters => {
+                            if label_filters__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("labelFilters"),
+                                );
+                            }
+                            label_filters__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -470,12 +519,13 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesRequest {
                 }
                 Ok(QueryTimeSeriesRequest {
                     parent: parent__.unwrap_or_default(),
-                    resource: resource__.unwrap_or_default(),
+                    resources: resources__.unwrap_or_default(),
                     metrics: metrics__.unwrap_or_default(),
                     start_time: start_time__,
                     end_time: end_time__,
                     period: period__,
                     statistic: statistic__.unwrap_or_default(),
+                    label_filters: label_filters__.unwrap_or_default(),
                 })
             }
         }
@@ -910,19 +960,29 @@ impl MetricClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns a resource's time series for the metrics asked, one per
-    /// metric, in the order asked. Needs `observability.metric.get` on the
-    /// resource.
+    /// Returns the time series of up to 20 resources for the metrics asked:
+    /// one series for each resource and metric the metric may be queried on,
+    /// ordered by resource as asked, then by metric as asked. One query can mix
+    /// kinds, such as an instance with its volumes and network interfaces:
+    /// a metric is answered for the resources of its kind and left out for the
+    /// others. Needs `observability.metric.get` on every resource: if one is
+    /// denied, the whole query is refused with `PERMISSION_DENIED`, naming the
+    /// first denied resource.
     ///
     /// A query is limited in what it costs. Its points, the window's length
-    /// divided by `period`, plus one, for each of its metrics, are at most
-    /// 11,000 in all, and an organization may run 60 queries a minute and 4 at
-    /// a time. A query over any of these limits is refused with
-    /// `FAILED_PRECONDITION`, the same message for all three: one within the
-    /// points limit succeeds when sent again a few seconds later.
+    /// divided by `period`, rounded down, for each series it returns, are at
+    /// most 11,000 in all, and an organization may run 60 queries a minute and 4 at
+    /// a time, however many resources each names. A query over the points
+    /// limit is refused with `INVALID_ARGUMENT`, naming its points and the
+    /// limit: it fails the same way whenever it is sent, so ask for a longer
+    /// `period`, a shorter window, or fewer metrics or resources. A query over
+    /// the rate or the concurrency limit is refused with `RESOURCE_EXHAUSTED`,
+    /// HTTP 429 and the reason `RATE_LIMITED`, naming the limit: send it again
+    /// after the delay its `RetryInfo` gives as `retryDelay`, and its
+    /// `Retry-After` header in whole seconds.
     ///
-    /// Each query answered is billed as one request, however many series or
-    /// points it returns; a refused one isn't.
+    /// Each query answered is billed as one request, however many resources,
+    /// series or points it returns; a refused one isn't.
     pub async fn query_time_series(
         &self,
         mut request: QueryTimeSeriesRequest,
