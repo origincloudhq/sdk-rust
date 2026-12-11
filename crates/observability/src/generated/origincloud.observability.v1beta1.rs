@@ -171,6 +171,65 @@ pub struct Point {
     #[prost(double, tag = "2")]
     pub value: f64,
 }
+/// The request for QueryTopTimeSeries.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryTopTimeSeriesRequest {
+    /// The project whose resources to rank, `projects/{project}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The metric to rank the resources by, such as
+    /// `compute.origincloudapis.eu/instance/cpu_seconds`. Its kind is the kind
+    /// of resource ranked: a compute instance's, a network interface's or a
+    /// volume's metric. A metric of another kind, or a name that isn't a
+    /// metric, is refused with `INVALID_ARGUMENT`.
+    #[prost(string, tag = "2")]
+    pub metric: ::prost::alloc::string::String,
+    /// The start of the window, as in QueryTimeSeries.
+    #[prost(message, optional, tag = "3")]
+    pub start_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The end of the window, at least one `period` after `start_time`, as in
+    /// QueryTimeSeries. The resources are ranked by their values up to it.
+    #[prost(message, optional, tag = "4")]
+    pub end_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The length of each period, in whole seconds, as in QueryTimeSeries.
+    #[prost(message, optional, tag = "5")]
+    pub period: ::core::option::Option<::origincloud_core::protobuf::Duration>,
+    /// How each point, and each resource's `window_value`, is computed.
+    #[prost(enumeration = "query_time_series_request::Statistic", tag = "6")]
+    pub statistic: i32,
+    /// How many resources to return, 1 to 10; 0 means 5. A value outside 0 to
+    /// 10 is refused with `INVALID_ARGUMENT`.
+    #[prost(int32, tag = "7")]
+    pub limit: i32,
+}
+/// The response for QueryTopTimeSeries.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryTopTimeSeriesResponse {
+    /// The busiest resources, at most `limit`, highest `window_value` first.
+    /// Empty when none of the project's resources of the metric's kind has
+    /// values in the window.
+    #[prost(message, repeated, tag = "1")]
+    pub ranked: ::prost::alloc::vec::Vec<RankedTimeSeries>,
+    /// The sum over all the project's resources of the metric's kind, not
+    /// only the ranked ones. Its `resource` is the project's full name,
+    /// `//resourcemanager.origincloudapis.eu/projects/{project}`. It has no
+    /// points when none of them has values in the window.
+    #[prost(message, optional, tag = "2")]
+    pub total: ::core::option::Option<TimeSeries>,
+}
+/// One of a project's busiest resources: its time series and the value it
+/// was ranked by.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RankedTimeSeries {
+    /// The resource's series over the window. Its `resource` is the
+    /// resource's full name.
+    #[prost(message, optional, tag = "1")]
+    pub series: ::core::option::Option<TimeSeries>,
+    /// The metric over the whole window: under `query_time_series_request::Statistic::Rate` the average per-second
+    /// increase over it, under `query_time_series_request::Statistic::Increase` the total increase over it.
+    #[prost(double, tag = "2")]
+    pub window_value: f64,
+}
 /// The request for ListMetricDescriptors.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListMetricDescriptorsRequest {
@@ -1592,6 +1651,502 @@ impl<'de> serde::Deserialize<'de> for QueryTimeSeriesResponse {
             )
     }
 }
+impl serde::Serialize for QueryTopTimeSeriesRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if !self.metric.is_empty() {
+            len += 1;
+        }
+        if self.start_time.is_some() {
+            len += 1;
+        }
+        if self.end_time.is_some() {
+            len += 1;
+        }
+        if self.period.is_some() {
+            len += 1;
+        }
+        if self.statistic != 0 {
+            len += 1;
+        }
+        if self.limit != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.QueryTopTimeSeriesRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if !self.metric.is_empty() {
+            struct_ser.serialize_field("metric", &self.metric)?;
+        }
+        if let Some(v) = self.start_time.as_ref() {
+            struct_ser.serialize_field("startTime", v)?;
+        }
+        if let Some(v) = self.end_time.as_ref() {
+            struct_ser.serialize_field("endTime", v)?;
+        }
+        if let Some(v) = self.period.as_ref() {
+            struct_ser.serialize_field("period", v)?;
+        }
+        if self.statistic != 0 {
+            let v = query_time_series_request::Statistic::try_from(self.statistic)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.statistic),
+                ))?;
+            struct_ser.serialize_field("statistic", &v)?;
+        }
+        if self.limit != 0 {
+            struct_ser.serialize_field("limit", &self.limit)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for QueryTopTimeSeriesRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "metric",
+            "start_time",
+            "startTime",
+            "end_time",
+            "endTime",
+            "period",
+            "statistic",
+            "limit",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            Metric,
+            StartTime,
+            EndTime,
+            Period,
+            Statistic,
+            Limit,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "metric" => Ok(GeneratedField::Metric),
+                            "startTime" | "start_time" => Ok(GeneratedField::StartTime),
+                            "endTime" | "end_time" => Ok(GeneratedField::EndTime),
+                            "period" => Ok(GeneratedField::Period),
+                            "statistic" => Ok(GeneratedField::Statistic),
+                            "limit" => Ok(GeneratedField::Limit),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = QueryTopTimeSeriesRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.QueryTopTimeSeriesRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<QueryTopTimeSeriesRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut metric__ = None;
+                let mut start_time__ = None;
+                let mut end_time__ = None;
+                let mut period__ = None;
+                let mut statistic__ = None;
+                let mut limit__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Metric => {
+                            if metric__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("metric"));
+                            }
+                            metric__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StartTime => {
+                            if start_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("startTime"));
+                            }
+                            start_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::EndTime => {
+                            if end_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("endTime"));
+                            }
+                            end_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::Period => {
+                            if period__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("period"));
+                            }
+                            period__ = map_.next_value()?;
+                        }
+                        GeneratedField::Statistic => {
+                            if statistic__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("statistic"));
+                            }
+                            statistic__ = Some(
+                                map_.next_value::<query_time_series_request::Statistic>()?
+                                    as i32,
+                            );
+                        }
+                        GeneratedField::Limit => {
+                            if limit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("limit"));
+                            }
+                            limit__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(QueryTopTimeSeriesRequest {
+                    parent: parent__.unwrap_or_default(),
+                    metric: metric__.unwrap_or_default(),
+                    start_time: start_time__,
+                    end_time: end_time__,
+                    period: period__,
+                    statistic: statistic__.unwrap_or_default(),
+                    limit: limit__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.QueryTopTimeSeriesRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for QueryTopTimeSeriesResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.ranked.is_empty() {
+            len += 1;
+        }
+        if self.total.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.QueryTopTimeSeriesResponse",
+                len,
+            )?;
+        if !self.ranked.is_empty() {
+            struct_ser.serialize_field("ranked", &self.ranked)?;
+        }
+        if let Some(v) = self.total.as_ref() {
+            struct_ser.serialize_field("total", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for QueryTopTimeSeriesResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["ranked", "total"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Ranked,
+            Total,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "ranked" => Ok(GeneratedField::Ranked),
+                            "total" => Ok(GeneratedField::Total),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = QueryTopTimeSeriesResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.QueryTopTimeSeriesResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<QueryTopTimeSeriesResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut ranked__ = None;
+                let mut total__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Ranked => {
+                            if ranked__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ranked"));
+                            }
+                            ranked__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Total => {
+                            if total__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("total"));
+                            }
+                            total__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(QueryTopTimeSeriesResponse {
+                    ranked: ranked__.unwrap_or_default(),
+                    total: total__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.QueryTopTimeSeriesResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for RankedTimeSeries {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.series.is_some() {
+            len += 1;
+        }
+        if self.window_value != 0. {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.RankedTimeSeries",
+                len,
+            )?;
+        if let Some(v) = self.series.as_ref() {
+            struct_ser.serialize_field("series", v)?;
+        }
+        if self.window_value != 0. {
+            struct_ser.serialize_field("windowValue", &self.window_value)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RankedTimeSeries {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["series", "window_value", "windowValue"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Series,
+            WindowValue,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "series" => Ok(GeneratedField::Series),
+                            "windowValue" | "window_value" => {
+                                Ok(GeneratedField::WindowValue)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RankedTimeSeries;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.RankedTimeSeries",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<RankedTimeSeries, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut series__ = None;
+                let mut window_value__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Series => {
+                            if series__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("series"));
+                            }
+                            series__ = map_.next_value()?;
+                        }
+                        GeneratedField::WindowValue => {
+                            if window_value__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("windowValue"),
+                                );
+                            }
+                            window_value__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(RankedTimeSeries {
+                    series: series__,
+                    window_value: window_value__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.RankedTimeSeries",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for TimeSeries {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -1850,6 +2405,42 @@ impl MetricClient {
         let call = ::origincloud_core::Request::new(
                 ::origincloud_core::Method::GET,
                 format!("/v1beta1/{p0}/timeSeries:query"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns a project's busiest resources of one kind for a metric, each
+    /// with its time series, and the project's total, such as the 5 instances
+    /// that used the most CPU time and the CPU time of all its instances. The
+    /// resources are ranked by the metric's increase over the whole window,
+    /// highest first. The kinds are compute instances, network interfaces and
+    /// volumes: the metric's kind. Needs `observability.metric.get` on the
+    /// project; holding it on some of the project's resources isn't enough.
+    ///
+    /// Only the series that name their resource by its full name are read: the
+    /// values collected before resources were named that way aren't ranked or
+    /// summed.
+    ///
+    /// A query is limited in what it costs, as `QueryTimeSeries` is, and counts
+    /// against the same limits as one query: its points, the window's length
+    /// divided by `period`, rounded down, for each ranked series and for the
+    /// total, `limit` + 1 series in all, are at most 11,000. Each query
+    /// answered is billed as one request, however many series it returns; a
+    /// refused one isn't.
+    pub async fn query_top_time_series(
+        &self,
+        mut request: QueryTopTimeSeriesRequest,
+    ) -> ::core::result::Result<QueryTopTimeSeriesResponse, ::origincloud_core::Error> {
+        let n0 = self
+            .service
+            .relative_name("parent", &request.parent, &["resourcemanager"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*")?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/timeSeries:queryTop"),
             )
             .with_query(query)
             .idempotent();
