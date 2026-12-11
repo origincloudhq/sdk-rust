@@ -165,6 +165,824 @@ pub struct Point {
     #[prost(double, tag = "2")]
     pub value: f64,
 }
+/// The request for ListMetricDescriptors.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMetricDescriptorsRequest {
+    /// The project whose metrics to list, `projects/{project}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most metrics to return; the server clamps it, and 0 means its
+    /// default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it. The
+    /// other fields must be the same as in the request that returned it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+    /// Only the metrics whose name starts with this, such as
+    /// `network.origincloudapis.eu/` for a service's metrics or
+    /// `network.origincloudapis.eu/network_load_balancer/` for those named for
+    /// a resource type. Every metric when left empty. A prefix no name starts
+    /// with lists none.
+    #[prost(string, tag = "4")]
+    pub prefix: ::prost::alloc::string::String,
+    /// Only the metrics that can be queried on this resource type, written as
+    /// a descriptor's `resource_types` are, such as
+    /// `network.origincloudapis.eu/Target`. A metric matches when the type is
+    /// any of its `resource_types`, not only the one its name is typed by: a
+    /// target lists the load balancer's traffic metrics too. Every metric when
+    /// left empty. A type no metric can be queried on is refused with
+    /// `INVALID_ARGUMENT`.
+    #[prost(string, tag = "5")]
+    pub resource_type: ::prost::alloc::string::String,
+}
+/// The response for ListMetricDescriptors.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMetricDescriptorsResponse {
+    /// The metrics of this page.
+    #[prost(message, repeated, tag = "1")]
+    pub metric_descriptors: ::prost::alloc::vec::Vec<MetricDescriptor>,
+    /// The token of the next page, empty on the last.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// A metric a project can query: what it counts, in which unit, on which
+/// resource types and with which statistics.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MetricDescriptor {
+    /// The metric's name, `{service host}/{resource type}/{counter}`, such as
+    /// `network.origincloudapis.eu/network_load_balancer/new_connections`: what
+    /// QueryTimeSeries takes in `metrics` and answers in each series' `metric`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The metric's name for people, such as `CPU time`.
+    #[prost(string, tag = "2")]
+    pub display_name: ::prost::alloc::string::String,
+    /// What the metric counts, and how to read it.
+    #[prost(string, tag = "3")]
+    pub description: ::prost::alloc::string::String,
+    /// The unit of the counter: `seconds`, `bytes`, `operations`,
+    /// `connections`, `requests` or `byte_seconds`. A `query_time_series_request::Statistic::Rate` of it is that unit
+    /// per second.
+    #[prost(string, tag = "4")]
+    pub unit: ::prost::alloc::string::String,
+    /// How the metric's values behave over time.
+    #[prost(enumeration = "metric_descriptor::Kind", tag = "5")]
+    pub kind: i32,
+    /// The resource types the metric can be queried on, `{service host}/{Kind}`,
+    /// such as `network.origincloudapis.eu/Listener`. A query of it on a
+    /// resource of any other type is refused with `INVALID_ARGUMENT`.
+    #[prost(string, repeated, tag = "6")]
+    pub resource_types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The statistics QueryTimeSeries reads the metric with.
+    #[prost(
+        enumeration = "query_time_series_request::Statistic",
+        repeated,
+        packed = "false",
+        tag = "7"
+    )]
+    pub statistics: ::prost::alloc::vec::Vec<i32>,
+    /// Whether each value collected of the metric is billed as an ingested
+    /// sample. When false, its values are included in its resource's own
+    /// price.
+    #[prost(bool, tag = "8")]
+    pub billed_per_sample: bool,
+}
+/// Nested message and enum types in `MetricDescriptor`.
+pub mod metric_descriptor {
+    /// How a metric's values behave over time.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Kind {
+        /// Not set.
+        Unspecified = 0,
+        /// A running total that grows while it is collected and starts again
+        /// from zero when its resource restarts. A query reads its `query_time_series_request::Statistic::Rate` or its
+        /// `query_time_series_request::Statistic::Increase` over each period, never its raw total.
+        Counter = 1,
+    }
+    impl Kind {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "KIND_UNSPECIFIED",
+                Self::Counter => "COUNTER",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "KIND_UNSPECIFIED" => Some(Self::Unspecified),
+                "COUNTER" => Some(Self::Counter),
+                _ => None,
+            }
+        }
+    }
+}
+impl serde::Serialize for ListMetricDescriptorsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        if !self.prefix.is_empty() {
+            len += 1;
+        }
+        if !self.resource_type.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.ListMetricDescriptorsRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        if !self.prefix.is_empty() {
+            struct_ser.serialize_field("prefix", &self.prefix)?;
+        }
+        if !self.resource_type.is_empty() {
+            struct_ser.serialize_field("resourceType", &self.resource_type)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListMetricDescriptorsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+            "prefix",
+            "resource_type",
+            "resourceType",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            Prefix,
+            ResourceType,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            "prefix" => Ok(GeneratedField::Prefix),
+                            "resourceType" | "resource_type" => {
+                                Ok(GeneratedField::ResourceType)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListMetricDescriptorsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.ListMetricDescriptorsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListMetricDescriptorsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                let mut prefix__ = None;
+                let mut resource_type__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Prefix => {
+                            if prefix__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("prefix"));
+                            }
+                            prefix__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ResourceType => {
+                            if resource_type__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("resourceType"),
+                                );
+                            }
+                            resource_type__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListMetricDescriptorsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                    prefix: prefix__.unwrap_or_default(),
+                    resource_type: resource_type__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.ListMetricDescriptorsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListMetricDescriptorsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.metric_descriptors.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.ListMetricDescriptorsResponse",
+                len,
+            )?;
+        if !self.metric_descriptors.is_empty() {
+            struct_ser.serialize_field("metricDescriptors", &self.metric_descriptors)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListMetricDescriptorsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "metric_descriptors",
+            "metricDescriptors",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            MetricDescriptors,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "metricDescriptors" | "metric_descriptors" => {
+                                Ok(GeneratedField::MetricDescriptors)
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListMetricDescriptorsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.ListMetricDescriptorsResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListMetricDescriptorsResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut metric_descriptors__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::MetricDescriptors => {
+                            if metric_descriptors__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("metricDescriptors"),
+                                );
+                            }
+                            metric_descriptors__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListMetricDescriptorsResponse {
+                    metric_descriptors: metric_descriptors__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.ListMetricDescriptorsResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for MetricDescriptor {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.display_name.is_empty() {
+            len += 1;
+        }
+        if !self.description.is_empty() {
+            len += 1;
+        }
+        if !self.unit.is_empty() {
+            len += 1;
+        }
+        if self.kind != 0 {
+            len += 1;
+        }
+        if !self.resource_types.is_empty() {
+            len += 1;
+        }
+        if !self.statistics.is_empty() {
+            len += 1;
+        }
+        if self.billed_per_sample {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.observability.v1beta1.MetricDescriptor",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.display_name.is_empty() {
+            struct_ser.serialize_field("displayName", &self.display_name)?;
+        }
+        if !self.description.is_empty() {
+            struct_ser.serialize_field("description", &self.description)?;
+        }
+        if !self.unit.is_empty() {
+            struct_ser.serialize_field("unit", &self.unit)?;
+        }
+        if self.kind != 0 {
+            let v = metric_descriptor::Kind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.kind),
+                ))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        if !self.resource_types.is_empty() {
+            struct_ser.serialize_field("resourceTypes", &self.resource_types)?;
+        }
+        if !self.statistics.is_empty() {
+            let v = self
+                .statistics
+                .iter()
+                .cloned()
+                .map(|v| {
+                    query_time_series_request::Statistic::try_from(v)
+                        .map_err(|_| serde::ser::Error::custom(
+                            format!("Invalid variant {}", v),
+                        ))
+                })
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            struct_ser.serialize_field("statistics", &v)?;
+        }
+        if self.billed_per_sample {
+            struct_ser.serialize_field("billedPerSample", &self.billed_per_sample)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for MetricDescriptor {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "display_name",
+            "displayName",
+            "description",
+            "unit",
+            "kind",
+            "resource_types",
+            "resourceTypes",
+            "statistics",
+            "billed_per_sample",
+            "billedPerSample",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            DisplayName,
+            Description,
+            Unit,
+            Kind,
+            ResourceTypes,
+            Statistics,
+            BilledPerSample,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "displayName" | "display_name" => {
+                                Ok(GeneratedField::DisplayName)
+                            }
+                            "description" => Ok(GeneratedField::Description),
+                            "unit" => Ok(GeneratedField::Unit),
+                            "kind" => Ok(GeneratedField::Kind),
+                            "resourceTypes" | "resource_types" => {
+                                Ok(GeneratedField::ResourceTypes)
+                            }
+                            "statistics" => Ok(GeneratedField::Statistics),
+                            "billedPerSample" | "billed_per_sample" => {
+                                Ok(GeneratedField::BilledPerSample)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = MetricDescriptor;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.observability.v1beta1.MetricDescriptor",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<MetricDescriptor, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut display_name__ = None;
+                let mut description__ = None;
+                let mut unit__ = None;
+                let mut kind__ = None;
+                let mut resource_types__ = None;
+                let mut statistics__ = None;
+                let mut billed_per_sample__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DisplayName => {
+                            if display_name__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("displayName"),
+                                );
+                            }
+                            display_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Description => {
+                            if description__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("description"),
+                                );
+                            }
+                            description__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Unit => {
+                            if unit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unit"));
+                            }
+                            unit__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(
+                                map_.next_value::<metric_descriptor::Kind>()? as i32,
+                            );
+                        }
+                        GeneratedField::ResourceTypes => {
+                            if resource_types__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("resourceTypes"),
+                                );
+                            }
+                            resource_types__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Statistics => {
+                            if statistics__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("statistics"));
+                            }
+                            statistics__ = Some(
+                                map_
+                                    .next_value::<Vec<query_time_series_request::Statistic>>()?
+                                    .into_iter()
+                                    .map(|x| x as i32)
+                                    .collect(),
+                            );
+                        }
+                        GeneratedField::BilledPerSample => {
+                            if billed_per_sample__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("billedPerSample"),
+                                );
+                            }
+                            billed_per_sample__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(MetricDescriptor {
+                    name: name__.unwrap_or_default(),
+                    display_name: display_name__.unwrap_or_default(),
+                    description: description__.unwrap_or_default(),
+                    unit: unit__.unwrap_or_default(),
+                    kind: kind__.unwrap_or_default(),
+                    resource_types: resource_types__.unwrap_or_default(),
+                    statistics: statistics__.unwrap_or_default(),
+                    billed_per_sample: billed_per_sample__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.observability.v1beta1.MetricDescriptor",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for metric_descriptor::Kind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "KIND_UNSPECIFIED",
+            Self::Counter => "COUNTER",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for metric_descriptor::Kind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["KIND_UNSPECIFIED", "COUNTER"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = metric_descriptor::Kind;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(metric_descriptor::Kind::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(metric_descriptor::Kind::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "KIND_UNSPECIFIED" => Ok(metric_descriptor::Kind::Unspecified),
+                    "COUNTER" => Ok(metric_descriptor::Kind::Counter),
+                    _ => Ok(metric_descriptor::Kind::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
 impl serde::Serialize for Point {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -901,9 +1719,10 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 ///
 /// The metrics the platform collects for a project's compute instances,
 /// health checks, volumes, network interfaces, network load balancers and
-/// Object Storage buckets: CPU time, a health check's history, network
-/// traffic, volume reads and writes, a load balancer's connections, bytes and
-/// targets' health, and a bucket's requests, traffic and stored bytes.
+/// Object Storage buckets, and the list of them: CPU time, a health check's
+/// history, network traffic, volume reads and writes, a load balancer's
+/// connections, bytes and targets' health, and a bucket's requests, traffic
+/// and stored bytes.
 ///
 /// A metric is named `{service host}/{resource type}/{counter}`, such as
 /// `network.origincloudapis.eu/network_load_balancer/new_connections`: the
@@ -1000,5 +1819,50 @@ impl MetricClient {
             .with_query(query)
             .idempotent();
         self.service.call(call).await
+    }
+    /// Lists the metrics a project can query, each with its unit, the resource
+    /// types it can be queried on and the statistics it can be read with, in a
+    /// fixed order. Needs `observability.metric.list` on the project. Every
+    /// project lists the same metrics today. A listing isn't billed.
+    pub async fn list_metric_descriptors(
+        &self,
+        mut request: ListMetricDescriptorsRequest,
+    ) -> ::core::result::Result<
+        ListMetricDescriptorsResponse,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self
+            .service
+            .relative_name("parent", &request.parent, &["resourcemanager"])?;
+        let p0 = ::origincloud_core::path_value("parent", &n0, "projects/*")?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/metricDescriptors"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_metric_descriptors`](Self::list_metric_descriptors) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_metric_descriptors(
+        &self,
+        request: ListMetricDescriptorsRequest,
+    ) -> ::origincloud_core::Pages<MetricDescriptor> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListMetricDescriptorsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_metric_descriptors(request).await?;
+                    Ok((page.metric_descriptors, page.next_page_token))
+                }
+            },
+            |request: &mut ListMetricDescriptorsRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
     }
 }

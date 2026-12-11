@@ -13,6 +13,7 @@ pub const RESOURCE_SERVICES: &[&str] = &[
     "kms",
     "location",
     "network",
+    "objectstorage",
     "pvs",
     "resourcemanager",
     "secretmanager",
