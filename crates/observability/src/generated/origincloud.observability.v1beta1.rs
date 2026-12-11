@@ -143,10 +143,16 @@ pub struct TimeSeries {
     /// The resource's full name, as asked.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
-    /// The unit of the counter: `seconds`, `bytes`, `operations`,
-    /// `connections`, `requests` or `byte_seconds`. A `query_time_series_request::Statistic::Rate` of a `bytes`
-    /// counter is bytes per second, and of a `byte_seconds` counter the
-    /// average bytes stored.
+    /// The unit the points' values are in, for the statistic asked: the
+    /// metric's descriptor's `unit` under `query_time_series_request::Statistic::Increase`, its `rate_unit` under
+    /// `query_time_series_request::Statistic::Rate`. Under `query_time_series_request::Statistic::Increase` it is `seconds`, `bytes`, `operations`,
+    /// `connections`, `requests` or `byte_seconds`. Under `query_time_series_request::Statistic::Rate` it is
+    /// `bytes/s`, `operations/s`, `connections/s` or `requests/s` for a count
+    /// per second; `bytes` for the average bytes stored; `vcpus` for the
+    /// average number of busy vCPUs; `connections` for the average number of
+    /// connections open at once; `targets` for the average number of healthy
+    /// or unhealthy targets, from 0 to 1 on a single target; or `ratio` for a
+    /// health check's share of the period, from 0 to 1.
     #[prost(string, tag = "3")]
     pub unit: ::prost::alloc::string::String,
     /// The points, one per period that has values, in time order. Empty when
@@ -161,7 +167,7 @@ pub struct Point {
     /// The end of the period.
     #[prost(message, optional, tag = "1")]
     pub end_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
-    /// The statistic's value, in the series' `unit`, per second for `query_time_series_request::Statistic::Rate`.
+    /// The statistic's value, in the series' `unit`.
     #[prost(double, tag = "2")]
     pub value: f64,
 }
@@ -221,9 +227,9 @@ pub struct MetricDescriptor {
     /// What the metric counts, and how to read it.
     #[prost(string, tag = "3")]
     pub description: ::prost::alloc::string::String,
-    /// The unit of the counter: `seconds`, `bytes`, `operations`,
-    /// `connections`, `requests` or `byte_seconds`. A `query_time_series_request::Statistic::Rate` of it is that unit
-    /// per second.
+    /// The unit of the counter, which a series read with `query_time_series_request::Statistic::Increase` is in:
+    /// `seconds`, `bytes`, `operations`, `connections`, `requests` or
+    /// `byte_seconds`.
     #[prost(string, tag = "4")]
     pub unit: ::prost::alloc::string::String,
     /// How the metric's values behave over time.
@@ -247,6 +253,15 @@ pub struct MetricDescriptor {
     /// price.
     #[prost(bool, tag = "8")]
     pub billed_per_sample: bool,
+    /// The unit a series read with `query_time_series_request::Statistic::Rate` is in, the counter's average
+    /// per-second increase: `bytes/s`, `operations/s`, `connections/s` or
+    /// `requests/s` for a count; `bytes` for a `byte_seconds` counter, the
+    /// average bytes stored; and for a counter of `seconds` what its rate
+    /// counts: `vcpus`, busy vCPUs; `connections`, connections open at once;
+    /// `targets`, healthy or unhealthy targets, from 0 to 1 on a single
+    /// target; or `ratio`, a health check's share of the period, from 0 to 1.
+    #[prost(string, tag = "9")]
+    pub rate_unit: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `MetricDescriptor`.
 pub mod metric_descriptor {
@@ -660,6 +675,9 @@ impl serde::Serialize for MetricDescriptor {
         if self.billed_per_sample {
             len += 1;
         }
+        if !self.rate_unit.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.observability.v1beta1.MetricDescriptor",
@@ -704,6 +722,9 @@ impl serde::Serialize for MetricDescriptor {
         if self.billed_per_sample {
             struct_ser.serialize_field("billedPerSample", &self.billed_per_sample)?;
         }
+        if !self.rate_unit.is_empty() {
+            struct_ser.serialize_field("rateUnit", &self.rate_unit)?;
+        }
         struct_ser.end()
     }
 }
@@ -725,6 +746,8 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
             "statistics",
             "billed_per_sample",
             "billedPerSample",
+            "rate_unit",
+            "rateUnit",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -736,6 +759,7 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
             ResourceTypes,
             Statistics,
             BilledPerSample,
+            RateUnit,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -777,6 +801,7 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
                             "billedPerSample" | "billed_per_sample" => {
                                 Ok(GeneratedField::BilledPerSample)
                             }
+                            "rateUnit" | "rate_unit" => Ok(GeneratedField::RateUnit),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -811,6 +836,7 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
                 let mut resource_types__ = None;
                 let mut statistics__ = None;
                 let mut billed_per_sample__ = None;
+                let mut rate_unit__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -877,6 +903,12 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
                             }
                             billed_per_sample__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::RateUnit => {
+                            if rate_unit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("rateUnit"));
+                            }
+                            rate_unit__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -891,6 +923,7 @@ impl<'de> serde::Deserialize<'de> for MetricDescriptor {
                     resource_types: resource_types__.unwrap_or_default(),
                     statistics: statistics__.unwrap_or_default(),
                     billed_per_sample: billed_per_sample__.unwrap_or_default(),
+                    rate_unit: rate_unit__.unwrap_or_default(),
                 })
             }
         }
@@ -1731,7 +1764,9 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 /// counter, a running total that grows while the instance runs. A query
 /// never returns the raw total: for each period of the window it asks for,
 /// it returns the counter's average per-second increase over the period
-/// (`query_time_series_request::Statistic::Rate`) or its total increase (`query_time_series_request::Statistic::Increase`). The platform collects a value
+/// (`query_time_series_request::Statistic::Rate`) or its total increase (`query_time_series_request::Statistic::Increase`), and each series names the
+/// unit its values are in for the statistic asked, such as `bytes/s` under
+/// `query_time_series_request::Statistic::Rate` and `bytes` under `query_time_series_request::Statistic::Increase`. The platform collects a value
 /// for each counter every 30 seconds while the instance runs, and keeps the
 /// values for 90 days. A volume or a network interface is measured through
 /// the instance it is attached to, so it has values only while attached to a
@@ -1820,7 +1855,7 @@ impl MetricClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Lists the metrics a project can query, each with its unit, the resource
+    /// Lists the metrics a project can query, each with its units, the resource
     /// types it can be queried on and the statistics it can be read with, in a
     /// fixed order. Needs `observability.metric.list` on the project. Every
     /// project lists the same metrics today. A listing isn't billed.
