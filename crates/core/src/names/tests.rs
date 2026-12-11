@@ -19,6 +19,7 @@ fn the_services_are_the_api_s_with_resources() {
             "kms",
             "location",
             "network",
+            "objectstorage",
             "pvs",
             "resourcemanager",
             "secretmanager",
