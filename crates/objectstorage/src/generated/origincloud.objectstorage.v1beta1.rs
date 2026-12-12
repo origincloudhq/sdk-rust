@@ -61,6 +61,13 @@ pub struct Bucket {
     pub usage_update_time: ::core::option::Option<
         ::origincloud_core::protobuf::Timestamp,
     >,
+    /// Whether anyone may read the bucket's objects without a credential.
+    /// `bucket::PublicAccess::Private` from the bucket's creation, and changed only by
+    /// SetBucketPublicAccess. `bucket::PublicAccess::PublicRead` opens `GetObject` and `HeadObject`
+    /// to anonymous requests, never the listing or a write: anything in the
+    /// bucket is then readable by anyone who knows or guesses its key.
+    #[prost(enumeration = "bucket::PublicAccess", tag = "11")]
+    pub public_access: i32,
 }
 /// Nested message and enum types in `Bucket`.
 pub mod bucket {
@@ -106,6 +113,52 @@ pub mod bucket {
                 "HMAC_KEY_ACCESS_UNSPECIFIED" => Some(Self::Unspecified),
                 "DENIED" => Some(Self::Denied),
                 "ALLOWED" => Some(Self::Allowed),
+                _ => None,
+            }
+        }
+    }
+    /// Whether anyone may read a bucket's objects without a credential.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum PublicAccess {
+        /// Not set.
+        Unspecified = 0,
+        /// Every request needs a credential; anonymous requests are refused with
+        /// S3's `AccessDenied`. The default.
+        Private = 1,
+        /// Anonymous `GetObject` and `HeadObject` requests are served: anyone
+        /// who knows or guesses an object's key can read it. The listing and
+        /// every write still need a credential and a permission.
+        PublicRead = 2,
+    }
+    impl PublicAccess {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "PUBLIC_ACCESS_UNSPECIFIED",
+                Self::Private => "PRIVATE",
+                Self::PublicRead => "PUBLIC_READ",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "PUBLIC_ACCESS_UNSPECIFIED" => Some(Self::Unspecified),
+                "PRIVATE" => Some(Self::Private),
+                "PUBLIC_READ" => Some(Self::PublicRead),
                 _ => None,
             }
         }
@@ -217,6 +270,22 @@ pub struct SetBucketHmacKeyAccessRequest {
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
+/// The request for SetBucketPublicAccess.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetBucketPublicAccessRequest {
+    /// The bucket to switch.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// `bucket::PublicAccess::PublicRead` to let anyone read the bucket's objects without a
+    /// credential, `bucket::PublicAccess::Private` to require one again.
+    /// `bucket::PublicAccess::Unspecified` is refused with `BAD_REQUEST`.
+    #[prost(enumeration = "bucket::PublicAccess", tag = "2")]
+    pub public_access: i32,
+    /// A UUID; a repeat with the same id within a day returns the bucket as
+    /// the first request left it instead of switching it again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
 impl serde::Serialize for Bucket {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -253,6 +322,9 @@ impl serde::Serialize for Bucket {
             len += 1;
         }
         if self.usage_update_time.is_some() {
+            len += 1;
+        }
+        if self.public_access != 0 {
             len += 1;
         }
         let mut struct_ser = serializer
@@ -295,6 +367,13 @@ impl serde::Serialize for Bucket {
         if let Some(v) = self.usage_update_time.as_ref() {
             struct_ser.serialize_field("usageUpdateTime", v)?;
         }
+        if self.public_access != 0 {
+            let v = bucket::PublicAccess::try_from(self.public_access)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.public_access),
+                ))?;
+            struct_ser.serialize_field("publicAccess", &v)?;
+        }
         struct_ser.end()
     }
 }
@@ -322,6 +401,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             "objectCount",
             "usage_update_time",
             "usageUpdateTime",
+            "public_access",
+            "publicAccess",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -335,6 +416,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             StoredBytes,
             ObjectCount,
             UsageUpdateTime,
+            PublicAccess,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -384,6 +466,9 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             "usageUpdateTime" | "usage_update_time" => {
                                 Ok(GeneratedField::UsageUpdateTime)
                             }
+                            "publicAccess" | "public_access" => {
+                                Ok(GeneratedField::PublicAccess)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -414,6 +499,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                 let mut stored_bytes__ = None;
                 let mut object_count__ = None;
                 let mut usage_update_time__ = None;
+                let mut public_access__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -500,6 +586,16 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             }
                             usage_update_time__ = map_.next_value()?;
                         }
+                        GeneratedField::PublicAccess => {
+                            if public_access__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("publicAccess"),
+                                );
+                            }
+                            public_access__ = Some(
+                                map_.next_value::<bucket::PublicAccess>()? as i32,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -516,6 +612,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                     stored_bytes: stored_bytes__,
                     object_count: object_count__,
                     usage_update_time: usage_update_time__,
+                    public_access: public_access__.unwrap_or_default(),
                 })
             }
         }
@@ -606,6 +703,89 @@ impl<'de> serde::Deserialize<'de> for bucket::HmacKeyAccess {
                     "DENIED" => Ok(bucket::HmacKeyAccess::Denied),
                     "ALLOWED" => Ok(bucket::HmacKeyAccess::Allowed),
                     _ => Ok(bucket::HmacKeyAccess::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for bucket::PublicAccess {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "PUBLIC_ACCESS_UNSPECIFIED",
+            Self::Private => "PRIVATE",
+            Self::PublicRead => "PUBLIC_READ",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for bucket::PublicAccess {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["PUBLIC_ACCESS_UNSPECIFIED", "PRIVATE", "PUBLIC_READ"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = bucket::PublicAccess;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket::PublicAccess::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket::PublicAccess::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "PUBLIC_ACCESS_UNSPECIFIED" => Ok(bucket::PublicAccess::Unspecified),
+                    "PRIVATE" => Ok(bucket::PublicAccess::Private),
+                    "PUBLIC_READ" => Ok(bucket::PublicAccess::PublicRead),
+                    _ => Ok(bucket::PublicAccess::default()),
                 }
             }
         }
@@ -1471,10 +1651,171 @@ impl<'de> serde::Deserialize<'de> for SetBucketHmacKeyAccessRequest {
             )
     }
 }
+impl serde::Serialize for SetBucketPublicAccessRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.public_access != 0 {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketPublicAccessRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.public_access != 0 {
+            let v = bucket::PublicAccess::try_from(self.public_access)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.public_access),
+                ))?;
+            struct_ser.serialize_field("publicAccess", &v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBucketPublicAccessRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "public_access",
+            "publicAccess",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            PublicAccess,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "publicAccess" | "public_access" => {
+                                Ok(GeneratedField::PublicAccess)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBucketPublicAccessRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.SetBucketPublicAccessRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<SetBucketPublicAccessRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut public_access__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PublicAccess => {
+                            if public_access__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("publicAccess"),
+                                );
+                            }
+                            public_access__ = Some(
+                                map_.next_value::<bucket::PublicAccess>()? as i32,
+                            );
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(SetBucketPublicAccessRequest {
+                    name: name__.unwrap_or_default(),
+                    public_access: public_access__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketPublicAccessRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 /// Calls `ObjectStorageService`.
 ///
 /// Buckets: creating, reading, listing and deleting them, and switching
-/// whether they accept HMAC keys.
+/// whether they accept HMAC keys and whether their objects are public.
 #[derive(Clone, Debug)]
 pub struct ObjectStorageClient {
     service: ::origincloud_core::Service,
@@ -1657,6 +1998,42 @@ impl ObjectStorageClient {
         let call = ::origincloud_core::Request::new(
                 ::origincloud_core::Method::POST,
                 format!("/v1beta1/{p0}:setHmacKeyAccess"),
+            )
+            .with_body(body)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Switches whether anyone may read a bucket's objects without a
+    /// credential, and returns the bucket. A new bucket starts `bucket::PublicAccess::Private`.
+    /// Setting the value the bucket already has succeeds and changes nothing.
+    /// A bucket that doesn't exist, or was deleted, is refused with
+    /// `NOT_FOUND`. A bucket the platform blocked for abuse (`blocked`) can be
+    /// made `bucket::PublicAccess::Private`, but not `bucket::PublicAccess::PublicRead`: refused with
+    /// `FAILED_PRECONDITION`. Needs `objectstorage.bucket.set_public_access`
+    /// on the bucket, a permission of its own: whoever may create, delete or
+    /// write to a bucket can't publish it without it.
+    ///
+    /// `bucket::PublicAccess::PublicRead` opens `GetObject` and `HeadObject` to anonymous requests,
+    /// never the bucket's listing and never a write. Anything stored in the
+    /// bucket is then readable by anyone who knows or guesses its key.
+    pub async fn set_bucket_public_access(
+        &self,
+        mut request: SetBucketPublicAccessRequest,
+    ) -> ::core::result::Result<Bucket, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:setPublicAccess"),
             )
             .with_body(body)
             .idempotent();
