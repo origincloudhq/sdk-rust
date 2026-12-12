@@ -1084,6 +1084,14 @@ pub struct Instance {
     /// Changeable at any time before the instance is terminated.
     #[prost(enumeration = "ShutdownBehavior", tag = "20")]
     pub shutdown_behavior: i32,
+    /// The instance's version, which changes whenever its state, state
+    /// reason, type, tags, service account or shutdown behavior does. Given
+    /// to UpdateInstance, the update is refused with `CONFLICT` unless the
+    /// instance is still this version: read it again and retry with the
+    /// current one. Left empty, the update applies to whatever version the
+    /// instance has.
+    #[prost(string, tag = "21")]
+    pub etag: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Instance`.
 pub mod instance {
@@ -1526,7 +1534,8 @@ pub struct LaunchInstanceRequest {
 /// The request for UpdateInstance.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpdateInstanceRequest {
-    /// The instance, by its name, with the fields to change.
+    /// The instance, by its name, with the fields to change, and optionally
+    /// the `etag` it must still have.
     #[prost(message, optional, tag = "1")]
     pub instance: ::core::option::Option<Instance>,
     /// The fields to change: any of `instance_type`, `tags`,
@@ -6707,6 +6716,9 @@ impl serde::Serialize for Instance {
         if self.shutdown_behavior != 0 {
             len += 1;
         }
+        if !self.etag.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Instance", len)?;
         if !self.name.is_empty() {
@@ -6774,6 +6786,9 @@ impl serde::Serialize for Instance {
                 ))?;
             struct_ser.serialize_field("shutdownBehavior", &v)?;
         }
+        if !self.etag.is_empty() {
+            struct_ser.serialize_field("etag", &self.etag)?;
+        }
         struct_ser.end()
     }
 }
@@ -6816,6 +6831,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             "localDisks",
             "shutdown_behavior",
             "shutdownBehavior",
+            "etag",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -6838,6 +6854,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             LaunchTemplate,
             LocalDisks,
             ShutdownBehavior,
+            Etag,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6906,6 +6923,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             "shutdownBehavior" | "shutdown_behavior" => {
                                 Ok(GeneratedField::ShutdownBehavior)
                             }
+                            "etag" => Ok(GeneratedField::Etag),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -6945,6 +6963,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                 let mut launch_template__ = None;
                 let mut local_disks__ = None;
                 let mut shutdown_behavior__ = None;
+                let mut etag__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -7081,6 +7100,12 @@ impl<'de> serde::Deserialize<'de> for Instance {
                                 map_.next_value::<ShutdownBehavior>()? as i32,
                             );
                         }
+                        GeneratedField::Etag => {
+                            if etag__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("etag"));
+                            }
+                            etag__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7106,6 +7131,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                     launch_template: launch_template__.unwrap_or_default(),
                     local_disks: local_disks__.unwrap_or_default(),
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
+                    etag: etag__.unwrap_or_default(),
                 })
             }
         }
@@ -15602,8 +15628,11 @@ impl InstanceClient {
     /// `instance_type` needs the
     /// instance `instance::State::Stopped`, and is refused with `FAILED_PRECONDITION`
     /// otherwise; it takes effect at the next start. A larger type is checked
-    /// against the same vCPU quota a launch is. The operation is done once the
-    /// instance shows the change.
+    /// against the same vCPU quota a launch is. With the instance's `etag`,
+    /// refused with `CONFLICT` unless the instance still has it, so a change
+    /// read from an older version, such as a tag map edited and written back
+    /// whole, can't overwrite another writer's. The operation is done once
+    /// the instance shows the change.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Instance`] once the change is done.
     pub async fn update_instance(
