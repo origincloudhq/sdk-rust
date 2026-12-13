@@ -858,6 +858,17 @@ pub struct LaunchTemplateData {
     /// returns it. Left empty, the instance gets none.
     #[prost(bytes = "vec", tag = "12")]
     pub user_data: ::prost::alloc::vec::Vec<u8>,
+    /// The full name of a placement group of the instance's project to launch
+    /// the instance into,
+    /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`,
+    /// in the launch's zone: a launch in another zone is refused. With a
+    /// `placement_group::Strategy::SpreadHosts` group, the instance is placed on a host that holds no
+    /// other instance of the group, and the launch is refused with
+    /// `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so
+    /// a group holds at most as many running instances as the zone has hosts
+    /// for the instance type. Empty for an instance in none.
+    #[prost(string, tag = "13")]
+    pub placement_group: ::prost::alloc::string::String,
 }
 /// A disk on the machine an instance runs on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1093,6 +1104,15 @@ pub struct Instance {
     /// instance has.
     #[prost(string, tag = "21")]
     pub etag: ::prost::alloc::string::String,
+    /// The full name of the placement group the instance was launched into,
+    /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`:
+    /// one of the instance's project, in the instance's zone. Empty for an
+    /// instance in none. A `placement_group::Strategy::SpreadHosts` group's instances never share a host
+    /// while they hold one: a launch that can't be placed on a host without
+    /// another of the group's instances is refused with `RESOURCE_EXHAUSTED`,
+    /// never placed anyway. Fixed at launch.
+    #[prost(string, tag = "22")]
+    pub placement_group: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Instance`.
 pub mod instance {
@@ -7269,6 +7289,9 @@ impl serde::Serialize for Instance {
         if !self.etag.is_empty() {
             len += 1;
         }
+        if !self.placement_group.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Instance", len)?;
         if !self.name.is_empty() {
@@ -7339,6 +7362,9 @@ impl serde::Serialize for Instance {
         if !self.etag.is_empty() {
             struct_ser.serialize_field("etag", &self.etag)?;
         }
+        if !self.placement_group.is_empty() {
+            struct_ser.serialize_field("placementGroup", &self.placement_group)?;
+        }
         struct_ser.end()
     }
 }
@@ -7382,6 +7408,8 @@ impl<'de> serde::Deserialize<'de> for Instance {
             "shutdown_behavior",
             "shutdownBehavior",
             "etag",
+            "placement_group",
+            "placementGroup",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -7405,6 +7433,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             LocalDisks,
             ShutdownBehavior,
             Etag,
+            PlacementGroup,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -7474,6 +7503,9 @@ impl<'de> serde::Deserialize<'de> for Instance {
                                 Ok(GeneratedField::ShutdownBehavior)
                             }
                             "etag" => Ok(GeneratedField::Etag),
+                            "placementGroup" | "placement_group" => {
+                                Ok(GeneratedField::PlacementGroup)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7514,6 +7546,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                 let mut local_disks__ = None;
                 let mut shutdown_behavior__ = None;
                 let mut etag__ = None;
+                let mut placement_group__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -7656,6 +7689,14 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             }
                             etag__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::PlacementGroup => {
+                            if placement_group__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("placementGroup"),
+                                );
+                            }
+                            placement_group__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7682,6 +7723,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                     local_disks: local_disks__.unwrap_or_default(),
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
                     etag: etag__.unwrap_or_default(),
+                    placement_group: placement_group__.unwrap_or_default(),
                 })
             }
         }
@@ -10083,6 +10125,9 @@ impl serde::Serialize for LaunchTemplateData {
         if !self.user_data.is_empty() {
             len += 1;
         }
+        if !self.placement_group.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.LaunchTemplateData", len)?;
         if !self.instance_type.is_empty() {
@@ -10131,6 +10176,9 @@ impl serde::Serialize for LaunchTemplateData {
                     pbjson::private::base64::encode(&self.user_data).as_str(),
                 )?;
         }
+        if !self.placement_group.is_empty() {
+            struct_ser.serialize_field("placementGroup", &self.placement_group)?;
+        }
         struct_ser.end()
     }
 }
@@ -10163,6 +10211,8 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             "shutdownBehavior",
             "user_data",
             "userData",
+            "placement_group",
+            "placementGroup",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -10178,6 +10228,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             LocalDisks,
             ShutdownBehavior,
             UserData,
+            PlacementGroup,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -10231,6 +10282,9 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                                 Ok(GeneratedField::ShutdownBehavior)
                             }
                             "userData" | "user_data" => Ok(GeneratedField::UserData),
+                            "placementGroup" | "placement_group" => {
+                                Ok(GeneratedField::PlacementGroup)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -10267,6 +10321,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                 let mut local_disks__ = None;
                 let mut shutdown_behavior__ = None;
                 let mut user_data__ = None;
+                let mut placement_group__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::InstanceType => {
@@ -10359,6 +10414,14 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                                     .0,
                             );
                         }
+                        GeneratedField::PlacementGroup => {
+                            if placement_group__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("placementGroup"),
+                                );
+                            }
+                            placement_group__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -10377,6 +10440,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                     local_disks: local_disks__.unwrap_or_default(),
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
                     user_data: user_data__.unwrap_or_default(),
+                    placement_group: placement_group__.unwrap_or_default(),
                 })
             }
         }
