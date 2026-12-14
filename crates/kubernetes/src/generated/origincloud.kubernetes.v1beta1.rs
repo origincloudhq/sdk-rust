@@ -39,6 +39,12 @@ pub struct Cluster {
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
+    /// The PEM of the CA that signs the API server's serving certificate at
+    /// `endpoint`: what a kubeconfig trusts it by (its
+    /// `certificate-authority-data`). Empty until the cluster is first
+    /// `cluster::State::Running`.
+    #[prost(string, tag = "9")]
+    pub certificate_authority: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Cluster`.
 pub mod cluster {
@@ -478,6 +484,9 @@ impl serde::Serialize for Cluster {
         if !self.creator.is_empty() {
             len += 1;
         }
+        if !self.certificate_authority.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.kubernetes.v1beta1.Cluster", len)?;
         if !self.name.is_empty() {
@@ -508,6 +517,10 @@ impl serde::Serialize for Cluster {
         if !self.creator.is_empty() {
             struct_ser.serialize_field("creator", &self.creator)?;
         }
+        if !self.certificate_authority.is_empty() {
+            struct_ser
+                .serialize_field("certificateAuthority", &self.certificate_authority)?;
+        }
         struct_ser.end()
     }
 }
@@ -529,6 +542,8 @@ impl<'de> serde::Deserialize<'de> for Cluster {
             "create_time",
             "createTime",
             "creator",
+            "certificate_authority",
+            "certificateAuthority",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -540,6 +555,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
             Tags,
             CreateTime,
             Creator,
+            CertificateAuthority,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -581,6 +597,9 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                                 Ok(GeneratedField::CreateTime)
                             }
                             "creator" => Ok(GeneratedField::Creator),
+                            "certificateAuthority" | "certificate_authority" => {
+                                Ok(GeneratedField::CertificateAuthority)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -609,6 +628,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                 let mut tags__ = None;
                 let mut create_time__ = None;
                 let mut creator__ = None;
+                let mut certificate_authority__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -665,6 +685,14 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                             }
                             creator__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::CertificateAuthority => {
+                            if certificate_authority__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("certificateAuthority"),
+                                );
+                            }
+                            certificate_authority__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -679,6 +707,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                     tags: tags__.unwrap_or_default(),
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
+                    certificate_authority: certificate_authority__.unwrap_or_default(),
                 })
             }
         }
