@@ -11,6 +11,7 @@ pub const RESOURCE_SERVICES: &[&str] = &[
     "dns",
     "iam",
     "kms",
+    "kubernetes",
     "location",
     "network",
     "objectstorage",

@@ -68,9 +68,36 @@ pub struct Bucket {
     /// bucket is then readable by anyone who knows or guesses its key.
     #[prost(enumeration = "bucket::PublicAccess", tag = "11")]
     pub public_access: i32,
+    /// The bucket's static website; unset when it has none. Changed only by
+    /// SetBucketWebsite. The site is served only while `public_access` is
+    /// `bucket::PublicAccess::PublicRead`: a website bucket made `bucket::PublicAccess::Private` keeps its configuration,
+    /// and its site stops being served until it is made public again.
+    #[prost(message, optional, tag = "12")]
+    pub website: ::core::option::Option<bucket::Website>,
+    /// The URL of the bucket's static website,
+    /// `<https://{bucket}.website.{region}.origincloud.zone/`;> set exactly when
+    /// `website` is. The site is served there only while the bucket is
+    /// `bucket::PublicAccess::PublicRead`.
+    #[prost(string, tag = "13")]
+    pub website_uri: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Bucket`.
 pub mod bucket {
+    /// A bucket's static website: which object answers a path ending in `/`,
+    /// and which answers a key that doesn't exist.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Website {
+        /// The object name suffix served for `/` and for every path ending in
+        /// `/`: `/docs/` serves the object `docs/{index_document}`. `index.html`
+        /// when not given. A single name: not empty, no `/`, at most 1024 bytes.
+        #[prost(string, tag = "1")]
+        pub index_document: ::prost::alloc::string::String,
+        /// The key of the object served, with status 404, for a key that doesn't
+        /// exist, such as `404.html`. Unset, a missing key is a plain 404. An
+        /// object key with no `.` or `..` segment, at most 1024 bytes.
+        #[prost(string, tag = "2")]
+        pub error_document: ::prost::alloc::string::String,
+    }
     /// Whether a bucket accepts requests signed with an HMAC key.
     #[derive(
         Clone,
@@ -286,6 +313,21 @@ pub struct SetBucketPublicAccessRequest {
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
+/// The request for SetBucketWebsite.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetBucketWebsiteRequest {
+    /// The bucket whose website to set or remove.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The website to serve from the bucket. Unset, or with neither field
+    /// set, removes the bucket's website.
+    #[prost(message, optional, tag = "2")]
+    pub website: ::core::option::Option<bucket::Website>,
+    /// A UUID; a repeat with the same id within a day returns the bucket as
+    /// the first request left it instead of setting the website again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
 impl serde::Serialize for Bucket {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -325,6 +367,12 @@ impl serde::Serialize for Bucket {
             len += 1;
         }
         if self.public_access != 0 {
+            len += 1;
+        }
+        if self.website.is_some() {
+            len += 1;
+        }
+        if !self.website_uri.is_empty() {
             len += 1;
         }
         let mut struct_ser = serializer
@@ -374,6 +422,12 @@ impl serde::Serialize for Bucket {
                 ))?;
             struct_ser.serialize_field("publicAccess", &v)?;
         }
+        if let Some(v) = self.website.as_ref() {
+            struct_ser.serialize_field("website", v)?;
+        }
+        if !self.website_uri.is_empty() {
+            struct_ser.serialize_field("websiteUri", &self.website_uri)?;
+        }
         struct_ser.end()
     }
 }
@@ -403,6 +457,9 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             "usageUpdateTime",
             "public_access",
             "publicAccess",
+            "website",
+            "website_uri",
+            "websiteUri",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -417,6 +474,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             ObjectCount,
             UsageUpdateTime,
             PublicAccess,
+            Website,
+            WebsiteUri,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -469,6 +528,10 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             "publicAccess" | "public_access" => {
                                 Ok(GeneratedField::PublicAccess)
                             }
+                            "website" => Ok(GeneratedField::Website),
+                            "websiteUri" | "website_uri" => {
+                                Ok(GeneratedField::WebsiteUri)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -500,6 +563,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                 let mut object_count__ = None;
                 let mut usage_update_time__ = None;
                 let mut public_access__ = None;
+                let mut website__ = None;
+                let mut website_uri__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -596,6 +661,18 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                                 map_.next_value::<bucket::PublicAccess>()? as i32,
                             );
                         }
+                        GeneratedField::Website => {
+                            if website__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("website"));
+                            }
+                            website__ = map_.next_value()?;
+                        }
+                        GeneratedField::WebsiteUri => {
+                            if website_uri__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("websiteUri"));
+                            }
+                            website_uri__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -613,6 +690,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                     object_count: object_count__,
                     usage_update_time: usage_update_time__,
                     public_access: public_access__.unwrap_or_default(),
+                    website: website__,
+                    website_uri: website_uri__.unwrap_or_default(),
                 })
             }
         }
@@ -790,6 +869,143 @@ impl<'de> serde::Deserialize<'de> for bucket::PublicAccess {
             }
         }
         deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for bucket::Website {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.index_document.is_empty() {
+            len += 1;
+        }
+        if !self.error_document.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.objectstorage.v1beta1.Bucket.Website", len)?;
+        if !self.index_document.is_empty() {
+            struct_ser.serialize_field("indexDocument", &self.index_document)?;
+        }
+        if !self.error_document.is_empty() {
+            struct_ser.serialize_field("errorDocument", &self.error_document)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for bucket::Website {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "index_document",
+            "indexDocument",
+            "error_document",
+            "errorDocument",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            IndexDocument,
+            ErrorDocument,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "indexDocument" | "index_document" => {
+                                Ok(GeneratedField::IndexDocument)
+                            }
+                            "errorDocument" | "error_document" => {
+                                Ok(GeneratedField::ErrorDocument)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = bucket::Website;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.objectstorage.v1beta1.Bucket.Website")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<bucket::Website, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut index_document__ = None;
+                let mut error_document__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::IndexDocument => {
+                            if index_document__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("indexDocument"),
+                                );
+                            }
+                            index_document__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ErrorDocument => {
+                            if error_document__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("errorDocument"),
+                                );
+                            }
+                            error_document__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(bucket::Website {
+                    index_document: index_document__.unwrap_or_default(),
+                    error_document: error_document__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.Bucket.Website",
+                FIELDS,
+                GeneratedVisitor,
+            )
     }
 }
 impl serde::Serialize for CreateBucketRequest {
@@ -1812,10 +2028,156 @@ impl<'de> serde::Deserialize<'de> for SetBucketPublicAccessRequest {
             )
     }
 }
+impl serde::Serialize for SetBucketWebsiteRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.website.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketWebsiteRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if let Some(v) = self.website.as_ref() {
+            struct_ser.serialize_field("website", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBucketWebsiteRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "website", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Website,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "website" => Ok(GeneratedField::Website),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBucketWebsiteRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.SetBucketWebsiteRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<SetBucketWebsiteRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut website__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Website => {
+                            if website__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("website"));
+                            }
+                            website__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(SetBucketWebsiteRequest {
+                    name: name__.unwrap_or_default(),
+                    website: website__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketWebsiteRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 /// Calls `ObjectStorageService`.
 ///
-/// Buckets: creating, reading, listing and deleting them, and switching
-/// whether they accept HMAC keys and whether their objects are public.
+/// Buckets: creating, reading, listing and deleting them, switching
+/// whether they accept HMAC keys and whether their objects are public, and
+/// configuring their static website.
 #[derive(Clone, Debug)]
 pub struct ObjectStorageClient {
     service: ::origincloud_core::Service,
@@ -2034,6 +2396,50 @@ impl ObjectStorageClient {
         let call = ::origincloud_core::Request::new(
                 ::origincloud_core::Method::POST,
                 format!("/v1beta1/{p0}:setPublicAccess"),
+            )
+            .with_body(body)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Sets or removes a bucket's static website, and returns the bucket. The
+    /// site is served at the bucket's `website_uri`,
+    /// `<https://{bucket}.website.{region}.origincloud.zone/`.> An unset or
+    /// empty `website` removes the site; removing it from a bucket that has
+    /// none succeeds and changes nothing, as does setting the configuration
+    /// the bucket has already.
+    ///
+    /// A website is served only while the bucket is `bucket::PublicAccess::PublicRead`: setting
+    /// one on a `bucket::PublicAccess::Private` bucket is refused with `FAILED_PRECONDITION`, "make
+    /// the bucket public first". Making a website bucket `bucket::PublicAccess::Private` later is
+    /// allowed: the site stops being served, and its configuration is kept, so
+    /// making the bucket public again serves it again. A bucket whose name has
+    /// a dot can't have a website, because the website host's certificate
+    /// covers one label: `FAILED_PRECONDITION`. A bucket the platform blocked
+    /// for abuse (`blocked`) can have its website removed, but not set:
+    /// `FAILED_PRECONDITION`. A bucket that doesn't exist, or was deleted, is
+    /// refused with `NOT_FOUND`. Needs `objectstorage.bucket.set_website` on
+    /// the bucket, a permission of its own.
+    ///
+    /// S3's `PutBucketWebsite` and `GetBucketWebsite` aren't supported on the
+    /// S3 endpoint; this method is the only way to configure a website.
+    pub async fn set_bucket_website(
+        &self,
+        mut request: SetBucketWebsiteRequest,
+    ) -> ::core::result::Result<Bucket, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:setWebsite"),
             )
             .with_body(body)
             .idempotent();
