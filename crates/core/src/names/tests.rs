@@ -7,25 +7,19 @@ const VOLUME: &str =
     "//pvs.origincloudapis.eu/projects/shop-123456/zones/eu-central1-az1/volumes/vol-RAiXDqjUHLh";
 const VOLUME_RELATIVE: &str = "projects/shop-123456/zones/eu-central1-az1/volumes/vol-RAiXDqjUHLh";
 
+// The list itself is generated, and `scripts/generate.sh --check` compares it
+// with the API: these hold whichever services the API has, so a new one needs
+// no edit here.
 #[test]
 fn the_services_are_the_api_s_with_resources() {
-    assert_eq!(
-        RESOURCE_SERVICES,
-        [
-            "billing",
-            "compute",
-            "dns",
-            "iam",
-            "kms",
-            "location",
-            "network",
-            "objectstorage",
-            "pvs",
-            "resourcemanager",
-            "secretmanager",
-            "support"
-        ]
+    assert!(
+        RESOURCE_SERVICES.is_sorted_by(|a, b| a < b),
+        "not in order, each once: {RESOURCE_SERVICES:?}"
     );
+    for service in ["compute", "iam", "pvs"] {
+        assert!(RESOURCE_SERVICES.contains(&service), "{service}");
+    }
+    assert!(!RESOURCE_SERVICES.contains(&"sts"), "sts has no resources");
 }
 
 #[test]
