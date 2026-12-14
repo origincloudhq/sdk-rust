@@ -45,6 +45,14 @@ pub struct Cluster {
     /// `cluster::State::Running`.
     #[prost(string, tag = "9")]
     pub certificate_authority: ::prost::alloc::string::String,
+    /// The IPv4 ranges the cluster's endpoint admits clients from, at most 40,
+    /// each in CIDR notation, `a.b.c.d/n`, such as `203.0.113.0/24`; a single
+    /// address is `/32`. Empty admits every source. A range with host bits
+    /// set, such as `203.0.113.7/24`, is refused with `BAD_REQUEST`; a range
+    /// given twice is kept once. Not enforced yet: the endpoint admits every
+    /// source until enforcement lands.
+    #[prost(string, repeated, tag = "10")]
+    pub endpoint_allow_list: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// Nested message and enum types in `Cluster`.
 pub mod cluster {
@@ -143,7 +151,8 @@ pub struct CreateClusterRequest {
     /// The region to create the cluster in, `projects/{project}/regions/{region}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The cluster to create: its Kubernetes version, and optionally its tags.
+    /// The cluster to create: its Kubernetes version, and optionally its tags
+    /// and its endpoint allow-list.
     #[prost(message, optional, tag = "2")]
     pub cluster: ::core::option::Option<Cluster>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -157,8 +166,8 @@ pub struct UpdateClusterRequest {
     /// The cluster, by its name, with the fields to change.
     #[prost(message, optional, tag = "1")]
     pub cluster: ::core::option::Option<Cluster>,
-    /// The fields to change: `tags`, the only one that can be. `*` is the
-    /// same.
+    /// The fields to change: `tags`, `endpoint_allow_list`, or both; `*` is
+    /// both. Each is replaced whole.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
     /// A UUID; a repeat with the same id returns the cluster as the first
@@ -640,6 +649,9 @@ impl serde::Serialize for Cluster {
         if !self.certificate_authority.is_empty() {
             len += 1;
         }
+        if !self.endpoint_allow_list.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.kubernetes.v1beta1.Cluster", len)?;
         if !self.name.is_empty() {
@@ -674,6 +686,9 @@ impl serde::Serialize for Cluster {
             struct_ser
                 .serialize_field("certificateAuthority", &self.certificate_authority)?;
         }
+        if !self.endpoint_allow_list.is_empty() {
+            struct_ser.serialize_field("endpointAllowList", &self.endpoint_allow_list)?;
+        }
         struct_ser.end()
     }
 }
@@ -697,6 +712,8 @@ impl<'de> serde::Deserialize<'de> for Cluster {
             "creator",
             "certificate_authority",
             "certificateAuthority",
+            "endpoint_allow_list",
+            "endpointAllowList",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -709,6 +726,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
             CreateTime,
             Creator,
             CertificateAuthority,
+            EndpointAllowList,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -753,6 +771,9 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                             "certificateAuthority" | "certificate_authority" => {
                                 Ok(GeneratedField::CertificateAuthority)
                             }
+                            "endpointAllowList" | "endpoint_allow_list" => {
+                                Ok(GeneratedField::EndpointAllowList)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -782,6 +803,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut certificate_authority__ = None;
+                let mut endpoint_allow_list__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -846,6 +868,14 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                             }
                             certificate_authority__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::EndpointAllowList => {
+                            if endpoint_allow_list__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("endpointAllowList"),
+                                );
+                            }
+                            endpoint_allow_list__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -861,6 +891,7 @@ impl<'de> serde::Deserialize<'de> for Cluster {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     certificate_authority: certificate_authority__.unwrap_or_default(),
+                    endpoint_allow_list: endpoint_allow_list__.unwrap_or_default(),
                 })
             }
         }
@@ -3552,9 +3583,10 @@ impl ClusterClient {
             ),
         )
     }
-    /// Changes a cluster's tags. Needs `kubernetes.cluster.update` on the
-    /// cluster. Tags change nothing inside the cluster, so the change takes
-    /// effect at once.
+    /// Changes a cluster's tags, its endpoint allow-list, or both. Needs
+    /// `kubernetes.cluster.update` on the cluster. The cluster answers with
+    /// the change at once. A `cluster::State::Deleting` cluster changes no more, and a
+    /// `cluster::State::Failed` one keeps its endpoint allow-list.
     pub async fn update_cluster(
         &self,
         mut request: UpdateClusterRequest,
