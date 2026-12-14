@@ -4,8 +4,9 @@
 /// The request for GetOperation.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetOperationRequest {
-    /// The operation to return, `projects/{project}/zones/{zone}/operations/{operation}`,
-    /// exactly as a method returned it.
+    /// The operation to return, `projects/{project}/zones/{zone}/operations/{operation}`
+    /// or `projects/{project}/regions/{region}/operations/{operation}`, exactly
+    /// as a method returned it.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
 }
@@ -449,7 +450,9 @@ impl<'de> serde::Deserialize<'de> for WaitOperationRequest {
 ///
 /// The long-running operations of a service: what its creates, updates and
 /// deletes answer with, until their resource settles. Every service serves
-/// this at its own host, for the operations its own methods return.
+/// this at its own host, for the operations its own methods return: a zonal
+/// service's are `projects/{project}/zones/{zone}/operations/{operation}`, a
+/// regional service's `projects/{project}/regions/{region}/operations/{operation}`.
 ///
 /// An operation is done when its resource reaches the state its method
 /// promises, or failed when it can't get there; that outcome never changes
@@ -475,13 +478,42 @@ impl OperationClient {
         &self,
         mut request: GetOperationRequest,
     ) -> ::core::result::Result<crate::longrunning::Operation, crate::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &[])?;
-        let p0 = crate::path_value("name", &n0, "projects/*/zones/*/operations/*")?;
-        request.name = n0;
-        let query = crate::query(&request, &["name"])?;
-        let call = crate::Request::new(crate::Method::GET, format!("/v1beta1/{p0}"))
-            .with_query(query)
-            .idempotent();
+        let name = self.service.relative_name("name", &request.name, &[])?;
+        request.name = name;
+        let call = if let Ok(p0) = crate::path_value(
+            "name",
+            &request.name,
+            "projects/*/zones/*/operations/*",
+        ) {
+            let query = crate::query(&request, &["name"])?;
+            crate::Request::new(crate::Method::GET, format!("/v1beta1/{p0}"))
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = crate::path_value(
+            "name",
+            &request.name,
+            "projects/*/regions/*/operations/*",
+        ) {
+            let query = crate::query(&request, &["name"])?;
+            crate::Request::new(crate::Method::GET, format!("/v1beta1/{p0}"))
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                crate::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "projects/*/zones/*/operations/*",
+                                "projects/*/regions/*/operations/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Waits until an operation is done or `timeout` has passed, whichever
@@ -491,16 +523,42 @@ impl OperationClient {
         &self,
         mut request: WaitOperationRequest,
     ) -> ::core::result::Result<crate::longrunning::Operation, crate::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &[])?;
-        let p0 = crate::path_value("name", &n0, "projects/*/zones/*/operations/*")?;
-        request.name = n0;
-        let body = crate::json_body(&request)?;
-        let call = crate::Request::new(
-                crate::Method::POST,
-                format!("/v1beta1/{p0}:wait"),
-            )
-            .with_body(body)
-            .idempotent();
+        let name = self.service.relative_name("name", &request.name, &[])?;
+        request.name = name;
+        let call = if let Ok(p0) = crate::path_value(
+            "name",
+            &request.name,
+            "projects/*/zones/*/operations/*",
+        ) {
+            let body = crate::json_body(&request)?;
+            crate::Request::new(crate::Method::POST, format!("/v1beta1/{p0}:wait"))
+                .with_body(body)
+                .idempotent()
+        } else if let Ok(p0) = crate::path_value(
+            "name",
+            &request.name,
+            "projects/*/regions/*/operations/*",
+        ) {
+            let body = crate::json_body(&request)?;
+            crate::Request::new(crate::Method::POST, format!("/v1beta1/{p0}:wait"))
+                .with_body(body)
+                .idempotent()
+        } else {
+            return Err(
+                crate::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "projects/*/zones/*/operations/*",
+                                "projects/*/regions/*/operations/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }

@@ -30,6 +30,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 | [`origincloud-kms`](crates/kms) | Grants: permission for one platform host to use one key for one operation and one encryption context, for at most an hour at a time (`origincloud_kms::v1beta1`) |
 | [`origincloud-secretmanager`](crates/secretmanager) | Secrets: small confidential values, such as a database password, an API key or a TLS private key, kept encrypted and versioned by the platform and read by the people and workloads you allow (`origincloud_secretmanager::v1beta1`) |
 | [`origincloud-objectstorage`](crates/objectstorage) | Buckets: the containers of S3-compatible object storage, which S3 clients address by the bucket's name alone (`origincloud_objectstorage::v1beta1`) |
+| [`origincloud-kubernetes`](crates/kubernetes) | Managed Kubernetes: clusters whose control plane Origin runs and keeps highly available, with worker nodes of your own (`origincloud_kubernetes::v1beta1`) |
 
 ## Example
 

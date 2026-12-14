@@ -9,6 +9,7 @@
 // source: origincloud/network/v1beta1/nat_gateway.proto
 // source: origincloud/network/v1beta1/network_interface.proto
 // source: origincloud/network/v1beta1/network_load_balancer.proto
+// source: origincloud/network/v1beta1/network_load_balancer_security_group_association.proto
 // source: origincloud/network/v1beta1/resolver_policy.proto
 // source: origincloud/network/v1beta1/resolver_policy_association.proto
 // source: origincloud/network/v1beta1/route.proto
@@ -1519,6 +1520,82 @@ pub struct UpdateListenerRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteListenerRequest {
     /// The listener to delete.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// A security group that decides which clients reach a network load
+/// balancer's listeners. Only its ingress rules apply, each matched on the
+/// client's source address and on the listener's port and protocol; its
+/// egress rules don't apply to a load balancer.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NetworkLoadBalancerSecurityGroupAssociation {
+    /// The association's resource name. Its last segment is the security
+    /// group's id.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The security group's full name, in the network load balancer's VPC.
+    #[prost(string, tag = "2")]
+    pub security_group: ::prost::alloc::string::String,
+}
+/// The request for GetNetworkLoadBalancerSecurityGroupAssociation.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNetworkLoadBalancerSecurityGroupAssociationRequest {
+    /// The association to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListNetworkLoadBalancerSecurityGroupAssociations.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListNetworkLoadBalancerSecurityGroupAssociationsRequest {
+    /// The network load balancer whose associations to list,
+    /// `projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most associations to return; the server clamps it, and 0 means
+    /// its default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListNetworkLoadBalancerSecurityGroupAssociations.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListNetworkLoadBalancerSecurityGroupAssociationsResponse {
+    /// The associations on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub network_load_balancer_security_group_associations: ::prost::alloc::vec::Vec<
+        NetworkLoadBalancerSecurityGroupAssociation,
+    >,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateNetworkLoadBalancerSecurityGroupAssociation.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateNetworkLoadBalancerSecurityGroupAssociationRequest {
+    /// The network load balancer to associate the security group with,
+    /// `projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The association to create: its security group.
+    #[prost(message, optional, tag = "2")]
+    pub network_load_balancer_security_group_association: ::core::option::Option<
+        NetworkLoadBalancerSecurityGroupAssociation,
+    >,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteNetworkLoadBalancerSecurityGroupAssociation.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteNetworkLoadBalancerSecurityGroupAssociationRequest {
+    /// The association to remove.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// A UUID; a repeat with the same id returns the first request's
@@ -6152,6 +6229,174 @@ impl<'de> serde::Deserialize<'de> for CreateNetworkLoadBalancerRequest {
             )
     }
 }
+impl serde::Serialize for CreateNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.network_load_balancer_security_group_association.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.CreateNetworkLoadBalancerSecurityGroupAssociationRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if let Some(v) = self.network_load_balancer_security_group_association.as_ref() {
+            struct_ser
+                .serialize_field("networkLoadBalancerSecurityGroupAssociation", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for CreateNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "network_load_balancer_security_group_association",
+            "networkLoadBalancerSecurityGroupAssociation",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            NetworkLoadBalancerSecurityGroupAssociation,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "networkLoadBalancerSecurityGroupAssociation"
+                            | "network_load_balancer_security_group_association" => {
+                                Ok(
+                                    GeneratedField::NetworkLoadBalancerSecurityGroupAssociation,
+                                )
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateNetworkLoadBalancerSecurityGroupAssociationRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.CreateNetworkLoadBalancerSecurityGroupAssociationRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                CreateNetworkLoadBalancerSecurityGroupAssociationRequest,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut network_load_balancer_security_group_association__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NetworkLoadBalancerSecurityGroupAssociation => {
+                            if network_load_balancer_security_group_association__
+                                .is_some()
+                            {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "networkLoadBalancerSecurityGroupAssociation",
+                                    ),
+                                );
+                            }
+                            network_load_balancer_security_group_association__ = map_
+                                .next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateNetworkLoadBalancerSecurityGroupAssociationRequest {
+                    parent: parent__.unwrap_or_default(),
+                    network_load_balancer_security_group_association: network_load_balancer_security_group_association__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.CreateNetworkLoadBalancerSecurityGroupAssociationRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for CreateResolverPolicyAssociationRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -9938,6 +10183,139 @@ impl<'de> serde::Deserialize<'de> for DeleteNetworkLoadBalancerRequest {
             )
     }
 }
+impl serde::Serialize for DeleteNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.DeleteNetworkLoadBalancerSecurityGroupAssociationRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for DeleteNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteNetworkLoadBalancerSecurityGroupAssociationRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.DeleteNetworkLoadBalancerSecurityGroupAssociationRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                DeleteNetworkLoadBalancerSecurityGroupAssociationRequest,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteNetworkLoadBalancerSecurityGroupAssociationRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.DeleteNetworkLoadBalancerSecurityGroupAssociationRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for DeleteResolverPolicyAssociationRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13345,6 +13723,123 @@ impl<'de> serde::Deserialize<'de> for GetNetworkLoadBalancerRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.GetNetworkLoadBalancerRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.GetNetworkLoadBalancerSecurityGroupAssociationRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for GetNetworkLoadBalancerSecurityGroupAssociationRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetNetworkLoadBalancerSecurityGroupAssociationRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.GetNetworkLoadBalancerSecurityGroupAssociationRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                GetNetworkLoadBalancerSecurityGroupAssociationRequest,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetNetworkLoadBalancerSecurityGroupAssociationRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.GetNetworkLoadBalancerSecurityGroupAssociationRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -18503,6 +18998,325 @@ impl<'de> serde::Deserialize<'de> for ListNetworkInterfacesResponse {
         deserializer
             .deserialize_struct(
                 "origincloud.network.v1beta1.ListNetworkInterfacesResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListNetworkLoadBalancerSecurityGroupAssociationsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for ListNetworkLoadBalancerSecurityGroupAssociationsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkLoadBalancerSecurityGroupAssociationsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                ListNetworkLoadBalancerSecurityGroupAssociationsRequest,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkLoadBalancerSecurityGroupAssociationsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListNetworkLoadBalancerSecurityGroupAssociationsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.network_load_balancer_security_group_associations.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsResponse",
+                len,
+            )?;
+        if !self.network_load_balancer_security_group_associations.is_empty() {
+            struct_ser
+                .serialize_field(
+                    "networkLoadBalancerSecurityGroupAssociations",
+                    &self.network_load_balancer_security_group_associations,
+                )?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de>
+for ListNetworkLoadBalancerSecurityGroupAssociationsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "network_load_balancer_security_group_associations",
+            "networkLoadBalancerSecurityGroupAssociations",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            NetworkLoadBalancerSecurityGroupAssociations,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "networkLoadBalancerSecurityGroupAssociations"
+                            | "network_load_balancer_security_group_associations" => {
+                                Ok(
+                                    GeneratedField::NetworkLoadBalancerSecurityGroupAssociations,
+                                )
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkLoadBalancerSecurityGroupAssociationsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                ListNetworkLoadBalancerSecurityGroupAssociationsResponse,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut network_load_balancer_security_group_associations__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::NetworkLoadBalancerSecurityGroupAssociations => {
+                            if network_load_balancer_security_group_associations__
+                                .is_some()
+                            {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "networkLoadBalancerSecurityGroupAssociations",
+                                    ),
+                                );
+                            }
+                            network_load_balancer_security_group_associations__ = Some(
+                                map_.next_value()?,
+                            );
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkLoadBalancerSecurityGroupAssociationsResponse {
+                    network_load_balancer_security_group_associations: network_load_balancer_security_group_associations__
+                        .unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.ListNetworkLoadBalancerSecurityGroupAssociationsResponse",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -24620,6 +25434,142 @@ impl<'de> serde::Deserialize<'de> for network_load_balancer::State {
             }
         }
         deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for NetworkLoadBalancerSecurityGroupAssociation {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.security_group.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.network.v1beta1.NetworkLoadBalancerSecurityGroupAssociation",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.security_group.is_empty() {
+            struct_ser.serialize_field("securityGroup", &self.security_group)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for NetworkLoadBalancerSecurityGroupAssociation {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "security_group", "securityGroup"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            SecurityGroup,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "securityGroup" | "security_group" => {
+                                Ok(GeneratedField::SecurityGroup)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = NetworkLoadBalancerSecurityGroupAssociation;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.network.v1beta1.NetworkLoadBalancerSecurityGroupAssociation",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<
+                NetworkLoadBalancerSecurityGroupAssociation,
+                V::Error,
+            >
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut security_group__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SecurityGroup => {
+                            if security_group__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("securityGroup"),
+                                );
+                            }
+                            security_group__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(NetworkLoadBalancerSecurityGroupAssociation {
+                    name: name__.unwrap_or_default(),
+                    security_group: security_group__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.network.v1beta1.NetworkLoadBalancerSecurityGroupAssociation",
+                FIELDS,
+                GeneratedVisitor,
+            )
     }
 }
 impl serde::Serialize for ResolverPolicy {
@@ -34448,6 +35398,209 @@ impl ListenerClient {
             "name",
             &n0,
             "projects/*/regions/*/networkLoadBalancers/*/listeners/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
+        )
+    }
+}
+/// Calls `NetworkLoadBalancerSecurityGroupAssociationService`.
+///
+/// Security group associations of network load balancers: which security
+/// groups decide the clients that reach a network load balancer's listeners.
+///
+/// Without an association, a network load balancer admits every source. With
+/// one or more, it admits only the traffic an ingress rule of one of them
+/// allows. A rule is matched on the client's source address and on the
+/// listener's port and protocol. Egress rules don't apply to a network load
+/// balancer.
+///
+/// The client's address is preserved up to the target, so the targets' own
+/// security groups still have to admit the client, not the load balancer.
+///
+/// An association's id is the id of the security group it names, so a client
+/// that knows the load balancer and the group names the association without
+/// listing.
+#[derive(Clone, Debug)]
+pub struct NetworkLoadBalancerSecurityGroupAssociationClient {
+    service: ::origincloud_core::Service,
+}
+impl NetworkLoadBalancerSecurityGroupAssociationClient {
+    /// Returns a client of `NetworkLoadBalancerSecurityGroupAssociationService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("network", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a network load balancer's security group association.
+    pub async fn get_network_load_balancer_security_group_association(
+        &self,
+        mut request: GetNetworkLoadBalancerSecurityGroupAssociationRequest,
+    ) -> ::core::result::Result<
+        NetworkLoadBalancerSecurityGroupAssociation,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*/securityGroupAssociations/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists a network load balancer's security group associations, oldest
+    /// first.
+    pub async fn list_network_load_balancer_security_group_associations(
+        &self,
+        mut request: ListNetworkLoadBalancerSecurityGroupAssociationsRequest,
+    ) -> ::core::result::Result<
+        ListNetworkLoadBalancerSecurityGroupAssociationsResponse,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/securityGroupAssociations"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_network_load_balancer_security_group_associations`](Self::list_network_load_balancer_security_group_associations) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_network_load_balancer_security_group_associations(
+        &self,
+        request: ListNetworkLoadBalancerSecurityGroupAssociationsRequest,
+    ) -> ::origincloud_core::Pages<NetworkLoadBalancerSecurityGroupAssociation> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListNetworkLoadBalancerSecurityGroupAssociationsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client
+                        .list_network_load_balancer_security_group_associations(request)
+                        .await?;
+                    Ok((
+                        page.network_load_balancer_security_group_associations,
+                        page.next_page_token,
+                    ))
+                }
+            },
+            |
+                request: &mut ListNetworkLoadBalancerSecurityGroupAssociationsRequest,
+                token: ::std::string::String|
+            request.page_token = token,
+        )
+    }
+    /// Associates a security group with a network load balancer. The group has
+    /// to be in the load balancer's VPC; any other is refused with
+    /// `INVALID_ARGUMENT`. Refused with `FAILED_PRECONDITION` when the load
+    /// balancer is associated with that group. From the first association on,
+    /// the load balancer admits only the clients an ingress rule of one of its
+    /// groups allows. The operation is done once the change is recorded.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NetworkLoadBalancerSecurityGroupAssociation`] once the change is done.
+    pub async fn create_network_load_balancer_security_group_association(
+        &self,
+        mut request: CreateNetworkLoadBalancerSecurityGroupAssociationRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NetworkLoadBalancerSecurityGroupAssociation>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*",
+        )?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request
+                .network_load_balancer_security_group_association
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["parent", "networkLoadBalancerSecurityGroupAssociation"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/securityGroupAssociations"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.network.v1beta1.NetworkLoadBalancerSecurityGroupAssociation",
+            ),
+        )
+    }
+    /// Removes a security group from a network load balancer. Without any, the
+    /// load balancer admits every source again. The operation is done once the
+    /// change is recorded.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_network_load_balancer_security_group_association(
+        &self,
+        mut request: DeleteNetworkLoadBalancerSecurityGroupAssociationRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["network"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/networkLoadBalancers/*/securityGroupAssociations/*",
         )?;
         request.name = n0;
         let query = ::origincloud_core::query(&request, &["name"])?;
