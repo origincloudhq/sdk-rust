@@ -177,6 +177,28 @@ pub struct DeleteClusterRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
+/// The request for GetBreakGlassCredentials.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBreakGlassCredentialsRequest {
+    /// The cluster to sign in to.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// Break-glass credentials for a cluster.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BreakGlassCredentials {
+    /// A kubeconfig, in YAML, with the cluster's endpoint and the certificate
+    /// authority its API server's certificate is checked against, and a client
+    /// certificate with its private key. The private key is made for this
+    /// response alone and isn't kept by Origin: store the kubeconfig as you
+    /// would a password, and get a new one once it has expired.
+    #[prost(string, tag = "1")]
+    pub kubeconfig: ::prost::alloc::string::String,
+    /// When the client certificate expires, at most one hour after it was
+    /// issued.
+    #[prost(message, optional, tag = "2")]
+    pub expire_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+}
 /// A group of a cluster's worker nodes, all alike, in one zone of the
 /// cluster's region.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -451,6 +473,137 @@ pub struct DeleteNodePoolRequest {
     /// operation.
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
+}
+impl serde::Serialize for BreakGlassCredentials {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.kubeconfig.is_empty() {
+            len += 1;
+        }
+        if self.expire_time.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.BreakGlassCredentials",
+                len,
+            )?;
+        if !self.kubeconfig.is_empty() {
+            struct_ser.serialize_field("kubeconfig", &self.kubeconfig)?;
+        }
+        if let Some(v) = self.expire_time.as_ref() {
+            struct_ser.serialize_field("expireTime", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BreakGlassCredentials {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["kubeconfig", "expire_time", "expireTime"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Kubeconfig,
+            ExpireTime,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "kubeconfig" => Ok(GeneratedField::Kubeconfig),
+                            "expireTime" | "expire_time" => {
+                                Ok(GeneratedField::ExpireTime)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BreakGlassCredentials;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.BreakGlassCredentials",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<BreakGlassCredentials, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut kubeconfig__ = None;
+                let mut expire_time__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Kubeconfig => {
+                            if kubeconfig__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kubeconfig"));
+                            }
+                            kubeconfig__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ExpireTime => {
+                            if expire_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("expireTime"));
+                            }
+                            expire_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(BreakGlassCredentials {
+                    kubeconfig: kubeconfig__.unwrap_or_default(),
+                    expire_time: expire_time__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.BreakGlassCredentials",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
 }
 impl serde::Serialize for Cluster {
     #[allow(deprecated)]
@@ -1358,6 +1511,119 @@ impl<'de> serde::Deserialize<'de> for DeleteNodePoolRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.kubernetes.v1beta1.DeleteNodePoolRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetBreakGlassCredentialsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.GetBreakGlassCredentialsRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetBreakGlassCredentialsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetBreakGlassCredentialsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.GetBreakGlassCredentialsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetBreakGlassCredentialsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetBreakGlassCredentialsRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.GetBreakGlassCredentialsRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -3362,6 +3628,37 @@ impl ClusterClient {
                 "google.protobuf.Empty",
             ),
         )
+    }
+    /// Issues break-glass credentials: a kubeconfig that signs in to the
+    /// cluster as a cluster administrator with a client certificate, for when
+    /// signing in with your Origin identity fails. The certificate is valid
+    /// for at most one hour and names you as the Kubernetes user, in the
+    /// `system:masters` group, which the cluster's own role bindings can't
+    /// narrow. Every call issues a new certificate and is recorded in the
+    /// organization's audit log. Needs
+    /// `kubernetes.cluster.get_break_glass_credentials` on the cluster, which
+    /// only `roles/kubernetes.admin` and `roles/owner` hold. The cluster must
+    /// be `cluster::State::Running`, and brought up since break-glass credentials exist; any
+    /// other is refused with `CONFLICT`.
+    pub async fn get_break_glass_credentials(
+        &self,
+        mut request: GetBreakGlassCredentialsRequest,
+    ) -> ::core::result::Result<BreakGlassCredentials, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["kubernetes"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/clusters/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}:getBreakGlassCredentials"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
     }
 }
 /// Calls `NodePoolService`.
