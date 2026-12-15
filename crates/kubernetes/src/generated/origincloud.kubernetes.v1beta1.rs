@@ -17,7 +17,8 @@ pub struct Cluster {
     /// Where the cluster is in its lifecycle.
     #[prost(enumeration = "cluster::State", tag = "3")]
     pub state: i32,
-    /// Why the cluster is `cluster::State::Failed`; empty otherwise.
+    /// Why the cluster is `cluster::State::Failed`, or why the change an `cluster::State::Updating` cluster is
+    /// making was refused; empty otherwise.
     #[prost(string, tag = "4")]
     pub state_reason: ::prost::alloc::string::String,
     /// The URL of the cluster's Kubernetes API server, `<https://{host}:{port}`.>
@@ -49,8 +50,10 @@ pub struct Cluster {
     /// each in CIDR notation, `a.b.c.d/n`, such as `203.0.113.0/24`; a single
     /// address is `/32`. Empty admits every source. A range with host bits
     /// set, such as `203.0.113.7/24`, is refused with `BAD_REQUEST`; a range
-    /// given twice is kept once. Not enforced yet: the endpoint admits every
-    /// source until enforcement lands.
+    /// given twice is kept once. Each range is admitted on the API server's
+    /// port and konnectivity's. A change moves a `cluster::State::Running` cluster to
+    /// `cluster::State::Updating` until its endpoint admits the new ranges; ranges in both
+    /// the old and the new list stay admitted throughout.
     #[prost(string, repeated, tag = "10")]
     pub endpoint_allow_list: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
@@ -76,8 +79,10 @@ pub mod cluster {
         Provisioning = 1,
         /// Its API answers at `endpoint`.
         Running = 2,
-        /// A change to its control plane is under way; its API keeps
-        /// answering.
+        /// A change to its control plane is under way, such as a new
+        /// `endpoint_allow_list` being applied to its endpoint; its API keeps
+        /// answering. If the change was refused, `state_reason` says why while
+        /// it is tried again.
         Updating = 3,
         /// Being deleted.
         Deleting = 4,
@@ -3670,8 +3675,8 @@ impl ClusterClient {
     /// organization's audit log. Needs
     /// `kubernetes.cluster.get_break_glass_credentials` on the cluster, which
     /// only `roles/kubernetes.admin` and `roles/owner` hold. The cluster must
-    /// be `cluster::State::Running`, and brought up since break-glass credentials exist; any
-    /// other is refused with `CONFLICT`.
+    /// be `cluster::State::Running` or `cluster::State::Updating`, and brought up since break-glass credentials
+    /// exist; any other is refused with `CONFLICT`.
     pub async fn get_break_glass_credentials(
         &self,
         mut request: GetBreakGlassCredentialsRequest,
