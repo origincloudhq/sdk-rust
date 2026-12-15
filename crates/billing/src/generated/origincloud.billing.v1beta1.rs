@@ -831,12 +831,18 @@ pub mod legal_acceptance {
     pub enum Method {
         /// Not used.
         Unspecified = 0,
-        /// When the organization or the billing account was created.
+        /// The account's first acceptance of a document, by an account created
+        /// on or after the day the document's first version took effect, through
+        /// either endpoint that accepts; and every acceptance made while creating
+        /// the billing account.
         Signup = 1,
-        /// A changed version of a document the account had accepted before.
+        /// A version of a document the account had accepted another version of
+        /// before.
         Change = 2,
-        /// The first version of a document, by an account that existed before
-        /// the document was published.
+        /// The account's first acceptance of a document, by an account created
+        /// before the day the document's first version took effect: it existed
+        /// before the document did. The first version decides, not the one
+        /// accepted.
         Migration = 3,
     }
     impl Method {
