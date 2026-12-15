@@ -80,6 +80,14 @@ pub struct Bucket {
     /// `bucket::PublicAccess::PublicRead`.
     #[prost(string, tag = "13")]
     pub website_uri: ::prost::alloc::string::String,
+    /// Whether the bucket serves requests yet. Independent of `blocked`: a
+    /// blocked bucket is refused whatever its state.
+    #[prost(enumeration = "bucket::State", tag = "14")]
+    pub state: i32,
+    /// Why the bucket is `bucket::State::Failed`, and what fixes it; empty in any other
+    /// state.
+    #[prost(string, tag = "15")]
+    pub state_reason: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Bucket`.
 pub mod bucket {
@@ -186,6 +194,59 @@ pub mod bucket {
                 "PUBLIC_ACCESS_UNSPECIFIED" => Some(Self::Unspecified),
                 "PRIVATE" => Some(Self::Private),
                 "PUBLIC_READ" => Some(Self::PublicRead),
+                _ => None,
+            }
+        }
+    }
+    /// Whether a bucket serves requests yet.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Not set.
+        Unspecified = 0,
+        /// The bucket's encryption key or storage is still being set up, usually
+        /// for a few seconds after CreateBucket. Every S3 request on it is
+        /// answered `503 ServiceUnavailable` with `Retry-After`; retry it.
+        Creating = 1,
+        /// The bucket serves S3 requests.
+        Active = 2,
+        /// Setting up the bucket's encryption key or storage was refused;
+        /// `state_reason` says why and what to do. The platform keeps trying, and
+        /// the bucket becomes `bucket::State::Active` by itself once the cause is fixed. Every S3
+        /// request on it is answered `409 InvalidBucketState`, which retrying
+        /// doesn't change.
+        Failed = 3,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Creating => "CREATING",
+                Self::Active => "ACTIVE",
+                Self::Failed => "FAILED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "CREATING" => Some(Self::Creating),
+                "ACTIVE" => Some(Self::Active),
+                "FAILED" => Some(Self::Failed),
                 _ => None,
             }
         }
@@ -375,6 +436,12 @@ impl serde::Serialize for Bucket {
         if !self.website_uri.is_empty() {
             len += 1;
         }
+        if self.state != 0 {
+            len += 1;
+        }
+        if !self.state_reason.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.objectstorage.v1beta1.Bucket", len)?;
         if !self.name.is_empty() {
@@ -428,6 +495,16 @@ impl serde::Serialize for Bucket {
         if !self.website_uri.is_empty() {
             struct_ser.serialize_field("websiteUri", &self.website_uri)?;
         }
+        if self.state != 0 {
+            let v = bucket::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if !self.state_reason.is_empty() {
+            struct_ser.serialize_field("stateReason", &self.state_reason)?;
+        }
         struct_ser.end()
     }
 }
@@ -460,6 +537,9 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             "website",
             "website_uri",
             "websiteUri",
+            "state",
+            "state_reason",
+            "stateReason",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -476,6 +556,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             PublicAccess,
             Website,
             WebsiteUri,
+            State,
+            StateReason,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -532,6 +614,10 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             "websiteUri" | "website_uri" => {
                                 Ok(GeneratedField::WebsiteUri)
                             }
+                            "state" => Ok(GeneratedField::State),
+                            "stateReason" | "state_reason" => {
+                                Ok(GeneratedField::StateReason)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -565,6 +651,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                 let mut public_access__ = None;
                 let mut website__ = None;
                 let mut website_uri__ = None;
+                let mut state__ = None;
+                let mut state_reason__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -673,6 +761,20 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             }
                             website_uri__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value::<bucket::State>()? as i32);
+                        }
+                        GeneratedField::StateReason => {
+                            if state_reason__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("stateReason"),
+                                );
+                            }
+                            state_reason__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -692,6 +794,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                     public_access: public_access__.unwrap_or_default(),
                     website: website__,
                     website_uri: website_uri__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    state_reason: state_reason__.unwrap_or_default(),
                 })
             }
         }
@@ -865,6 +969,85 @@ impl<'de> serde::Deserialize<'de> for bucket::PublicAccess {
                     "PRIVATE" => Ok(bucket::PublicAccess::Private),
                     "PUBLIC_READ" => Ok(bucket::PublicAccess::PublicRead),
                     _ => Ok(bucket::PublicAccess::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for bucket::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Creating => "CREATING",
+            Self::Active => "ACTIVE",
+            Self::Failed => "FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for bucket::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["STATE_UNSPECIFIED", "CREATING", "ACTIVE", "FAILED"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = bucket::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(bucket::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(bucket::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(bucket::State::Unspecified),
+                    "CREATING" => Ok(bucket::State::Creating),
+                    "ACTIVE" => Ok(bucket::State::Active),
+                    "FAILED" => Ok(bucket::State::Failed),
+                    _ => Ok(bucket::State::default()),
                 }
             }
         }
