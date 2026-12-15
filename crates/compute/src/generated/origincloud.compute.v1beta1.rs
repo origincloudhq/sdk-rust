@@ -79,6 +79,11 @@ pub struct ImageFamily {
     /// launched from a family no longer offered are unaffected.
     #[prost(bool, tag = "8")]
     pub available: bool,
+    /// Whether the family is offered for picking. A family that isn't listed
+    /// is made for one purpose, such as the nodes of a Kubernetes cluster, and
+    /// still launches by name.
+    #[prost(bool, tag = "9")]
+    pub listed: bool,
 }
 /// The request for GetInstanceType.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -112,7 +117,8 @@ pub struct ListImageFamiliesRequest {}
 /// The response for ListImageFamilies.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListImageFamiliesResponse {
-    /// Every image family, by name.
+    /// Every image family, those not listed included, in the order the
+    /// platform offers them.
     #[prost(message, repeated, tag = "1")]
     pub image_families: ::prost::alloc::vec::Vec<ImageFamily>,
 }
@@ -7012,6 +7018,9 @@ impl serde::Serialize for ImageFamily {
         if self.available {
             len += 1;
         }
+        if self.listed {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.ImageFamily", len)?;
         if !self.name.is_empty() {
@@ -7038,6 +7047,9 @@ impl serde::Serialize for ImageFamily {
         if self.available {
             struct_ser.serialize_field("available", &self.available)?;
         }
+        if self.listed {
+            struct_ser.serialize_field("listed", &self.listed)?;
+        }
         struct_ser.end()
     }
 }
@@ -7059,6 +7071,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
             "support_end_time",
             "supportEndTime",
             "available",
+            "listed",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -7070,6 +7083,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
             OsVersion,
             SupportEndTime,
             Available,
+            Listed,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -7109,6 +7123,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                                 Ok(GeneratedField::SupportEndTime)
                             }
                             "available" => Ok(GeneratedField::Available),
+                            "listed" => Ok(GeneratedField::Listed),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7140,6 +7155,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                 let mut os_version__ = None;
                 let mut support_end_time__ = None;
                 let mut available__ = None;
+                let mut listed__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -7196,6 +7212,12 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                             }
                             available__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Listed => {
+                            if listed__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("listed"));
+                            }
+                            listed__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7210,6 +7232,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                     os_version: os_version__.unwrap_or_default(),
                     support_end_time: support_end_time__,
                     available: available__.unwrap_or_default(),
+                    listed: listed__.unwrap_or_default(),
                 })
             }
         }
