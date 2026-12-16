@@ -75,11 +75,7 @@ impl<T: DeserializeOwned> Operation<T> {
     pub async fn wait(&mut self) -> Result<T, Error> {
         let body = serde_json::json!({ "timeout": format!("{}s", self.wait_per_call().as_secs()) });
         while !self.operation.done {
-            let path = path_value(
-                "operation name",
-                &self.operation.name,
-                "projects/*/zones/*/operations/*",
-            )?;
+            let path = operation_path(&self.operation.name)?;
             let mut call = Request::new(Method::POST, format!("/v1beta1/{path}:wait"))
                 .with_body(body.to_string().into_bytes())
                 .idempotent();
@@ -133,6 +129,29 @@ impl<T: DeserializeOwned> Operation<T> {
             ))),
         }
     }
+}
+
+/// The forms an operation's name takes: zonal operations, such as a
+/// volume's, are named in their zone, regional ones, such as a Kubernetes
+/// cluster's, in their region.
+const OPERATION_NAME_PATTERNS: [&str; 2] = [
+    "projects/*/zones/*/operations/*",
+    "projects/*/regions/*/operations/*",
+];
+
+/// The path of the operation `name`, of any of the forms
+/// [`OPERATION_NAME_PATTERNS`] lists, or the error that refuses it before
+/// anything is sent.
+fn operation_path(name: &str) -> Result<String, Error> {
+    OPERATION_NAME_PATTERNS
+        .iter()
+        .find_map(|pattern| path_value("operation name", name, pattern).ok())
+        .ok_or_else(|| {
+            Error::InvalidRequest(format!(
+                "operation name must have the form {}, got {name:?}",
+                OPERATION_NAME_PATTERNS.join(" or ")
+            ))
+        })
 }
 
 impl<T> fmt::Debug for Operation<T> {

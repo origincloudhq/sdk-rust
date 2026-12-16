@@ -780,14 +780,16 @@ pub struct UndeleteRoleRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
-/// One role granted to one member, organization-wide or in one project,
-/// optionally only on a list of resources there. Only
+/// One role granted to one member, on its parent: an organization, or one
+/// of its projects. Optionally only on a list of resources there. Only
 /// its list of resources can be changed, with UpdateRoleBinding; to change
 /// anything else, delete the binding and create another.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RoleBinding {
-    /// The binding's resource name. A pending binding keeps its name when it
-    /// becomes active.
+    /// The binding's resource name, under the place it grants on:
+    /// `organizations/{organization}/roleBindings/{role_binding}` or
+    /// `projects/{project}/roleBindings/{role_binding}`. A pending binding
+    /// keeps its name when it becomes active.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// The full name of who holds the role: a user,
@@ -809,12 +811,6 @@ pub struct RoleBinding {
     /// project.
     #[prost(string, tag = "4")]
     pub role: ::prost::alloc::string::String,
-    /// The full name of the project the binding is limited to, one of the
-    /// organization's: `//resourcemanager.origincloudapis.eu/projects/{project}`.
-    /// Empty for a binding on the whole organization, which covers every
-    /// project in it.
-    #[prost(string, tag = "5")]
-    pub project: ::prost::alloc::string::String,
     /// The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
@@ -832,11 +828,10 @@ pub struct RoleBinding {
     /// organization or project, such as
     /// `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`,
     /// in name order; at most 100. The binding grants its role on these
-    /// resources alone, and nothing on the rest of its scope or on the
+    /// resources alone, and nothing on the rest of its parent or on the
     /// organization or the project itself. Empty for a binding on its whole
-    /// scope. Each entry must be a resource of the binding's organization, in
-    /// the binding's project if `project` is set, of a kind that can be
-    /// listed. Never set on a pending binding. A resource deleted after the binding was created stays listed,
+    /// parent. Each entry must be a resource in the binding's parent, of a
+    /// kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed,
     /// and the binding covers a resource created later under the same name.
     /// The one field UpdateRoleBinding changes.
     #[prost(string, repeated, tag = "10")]
@@ -862,8 +857,8 @@ pub mod role_binding {
         Unspecified = 0,
         /// The member holds the role.
         Active = 1,
-        /// An invitation to an email address with no account yet: it grants
-        /// nothing until someone signs up with the address and verifies it.
+        /// An invitation to an email address: it grants nothing until an
+        /// account that verified the address accepts it.
         Pending = 2,
     }
     impl State {
@@ -899,9 +894,10 @@ pub struct GetRoleBindingRequest {
 /// The request for ListRoleBindings.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListRoleBindingsRequest {
-    /// The organization whose bindings to list, `organizations/{organization}`,
-    /// or `organizations/-` for the caller's own bindings in every
-    /// organization.
+    /// Whose bindings to list: an organization's, its projects' included,
+    /// `organizations/{organization}`; one project's,
+    /// `projects/{project}`; or `organizations/-` for the caller's own
+    /// bindings in every organization.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// Only the bindings of this member, by its full name, as a binding's
@@ -909,9 +905,10 @@ pub struct ListRoleBindingsRequest {
     /// without regard to case. Every member's when empty.
     #[prost(string, tag = "2")]
     pub member: ::prost::alloc::string::String,
-    /// Only the bindings limited to this project, by its full name,
+    /// Only the bindings under this project, by its full name,
     /// `//resourcemanager.origincloudapis.eu/projects/{project}`. Every
-    /// binding, organization-wide or not, when empty.
+    /// binding, the organization's and its projects', when empty. Must be
+    /// empty when the parent is a project.
     #[prost(string, tag = "3")]
     pub project: ::prost::alloc::string::String,
     /// The most bindings to return; the server clamps it, and 0 means its
@@ -930,7 +927,7 @@ pub struct ListRoleBindingsRequest {
     /// Combines with the other filters. Refused with `BAD_REQUEST` when it
     /// isn't a full name or names a kind of resource a binding can't list:
     /// only the bindings on its organization or project apply to such a
-    /// resource, which the `project` filter, or none, lists.
+    /// resource, which the project's list, or the organization's, holds.
     #[prost(string, tag = "7")]
     pub resource: ::prost::alloc::string::String,
 }
@@ -947,12 +944,13 @@ pub struct ListRoleBindingsResponse {
 /// The request for CreateRoleBinding.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateRoleBindingRequest {
-    /// The organization to create the binding in,
-    /// `organizations/{organization}`.
+    /// Where the binding grants: an organization,
+    /// `organizations/{organization}`, or one of its projects,
+    /// `projects/{project}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
-    /// The binding to create: its member and role, and optionally its
-    /// project and its list of resources.
+    /// The binding to create: its member and role, and optionally its list
+    /// of resources.
     #[prost(message, optional, tag = "2")]
     pub role_binding: ::core::option::Option<RoleBinding>,
     /// A UUID. A repeat of the request with the same `request_id` within a
@@ -8447,9 +8445,6 @@ impl serde::Serialize for RoleBinding {
         if !self.role.is_empty() {
             len += 1;
         }
-        if !self.project.is_empty() {
-            len += 1;
-        }
         if !self.creator.is_empty() {
             len += 1;
         }
@@ -8472,9 +8467,6 @@ impl serde::Serialize for RoleBinding {
         }
         if !self.role.is_empty() {
             struct_ser.serialize_field("role", &self.role)?;
-        }
-        if !self.project.is_empty() {
-            struct_ser.serialize_field("project", &self.project)?;
         }
         if !self.creator.is_empty() {
             struct_ser.serialize_field("creator", &self.creator)?;
@@ -8505,7 +8497,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
             "name",
             "member",
             "role",
-            "project",
             "creator",
             "create_time",
             "createTime",
@@ -8517,7 +8508,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
             Name,
             Member,
             Role,
-            Project,
             Creator,
             CreateTime,
             State,
@@ -8552,7 +8542,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                             "name" => Ok(GeneratedField::Name),
                             "member" => Ok(GeneratedField::Member),
                             "role" => Ok(GeneratedField::Role),
-                            "project" => Ok(GeneratedField::Project),
                             "creator" => Ok(GeneratedField::Creator),
                             "createTime" | "create_time" => {
                                 Ok(GeneratedField::CreateTime)
@@ -8585,7 +8574,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                 let mut name__ = None;
                 let mut member__ = None;
                 let mut role__ = None;
-                let mut project__ = None;
                 let mut creator__ = None;
                 let mut create_time__ = None;
                 let mut state__ = None;
@@ -8609,12 +8597,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                                 return Err(serde::de::Error::duplicate_field("role"));
                             }
                             role__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::Project => {
-                            if project__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("project"));
-                            }
-                            project__ = Some(map_.next_value()?);
                         }
                         GeneratedField::Creator => {
                             if creator__.is_some() {
@@ -8651,7 +8633,6 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                     name: name__.unwrap_or_default(),
                     member: member__.unwrap_or_default(),
                     role: role__.unwrap_or_default(),
-                    project: project__.unwrap_or_default(),
                     creator: creator__.unwrap_or_default(),
                     create_time: create_time__,
                     state: state__.unwrap_or_default(),
@@ -11927,13 +11908,19 @@ impl RoleClient {
 /// Calls `RoleBindingService`.
 ///
 /// Role bindings: each grants one role to one member, in a whole
-/// organization or in one of its projects. A binding can be limited
-/// further, to a list of resources within its organization or project,
-/// such as one of its service accounts. A member's access is the union
-/// of its bindings. Each binding is managed on its own, so creating,
-/// updating or deleting one never touches another, whoever made it. Of a
-/// binding, only `resources` can change; its member, role and scope never
-/// do.
+/// organization or in one of its projects. A binding belongs to the place
+/// it grants on, and its name says which:
+/// `organizations/{organization}/roleBindings/{role_binding}` grants on the
+/// organization and every project in it,
+/// `projects/{project}/roleBindings/{role_binding}` on that project alone.
+/// Every call on a binding is checked on that parent, so a member granted
+/// `iam.role.assign` in one project can manage that project's bindings, and
+/// no other. A binding can be limited further, to a list of resources
+/// within its organization or project, such as one of its service
+/// accounts. A member's access is the union of its bindings. Each binding
+/// is managed on its own, so creating, updating or deleting one never
+/// touches another, whoever made it. Of a binding, only `resources` can
+/// change; its member, role and parent never do.
 ///
 /// A binding's `resources` lists the full names of the resources it grants
 /// its role on, such as one secret of a project. A binding with `resources`
@@ -11961,21 +11948,25 @@ impl RoleClient {
 ///    compute makes no new grants on the organization's keys.
 ///
 /// A user known only by an email address can be granted a role as
-/// `user:{email}`. If one enabled account has verified the address, the
-/// binding is made to that account and names it by its full name, as if
-/// it had been named so. If none has, the binding is pending, and the
-/// platform sends the address an invitation email. `UserService.LookupUser`
-/// answers the account's name without granting anything.
+/// `user:{email}`. Under an organization, if one enabled account has
+/// verified the address, the binding is made to that account and names it
+/// by its full name, as if it had been named so. If none has, the binding
+/// is pending, and the platform sends the address an invitation email.
+/// Under a project, the binding is always pending and the address is
+/// always sent an invitation, whether or not an account has verified it,
+/// so the answer doesn't tell which. `UserService.LookupUser` answers the
+/// account's name without granting anything.
 ///
 /// A binding is `ACTIVE` or `role_binding::State::Pending`. A pending binding is an invitation:
-/// a role granted to an email address that has no account yet. An address
-/// holds at most one pending binding of a role in an organization. It grants
-/// nothing and counts toward no permission check. When someone signs up
-/// with that address and verifies it, the binding becomes active under the
-/// same name, and its member becomes the new user. It is activated only
-/// while whoever created it still holds every permission of the role in
-/// the organization; otherwise it is dropped. A pending binding is always
-/// on the whole organization.
+/// a role granted to an email address, on the whole organization or the
+/// whole project it is under. An address holds at most one pending binding
+/// of a role under one parent. It grants nothing and counts toward no
+/// permission check. When an account that verified the address signs in,
+/// or calls `UserService.ActivatePendingRoleBindings`, the binding becomes
+/// active under the same name, and its member becomes that user. It is
+/// activated only while whoever created it still holds every permission of
+/// the role under its parent; otherwise it is dropped. Deleting a project
+/// removes the pending bindings under it.
 #[derive(Clone, Debug)]
 pub struct RoleBindingClient {
     service: ::origincloud_core::Service,
@@ -11997,50 +11988,116 @@ impl RoleBindingClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns a role binding. Needs `iam.member.list` on the organization.
+    /// Returns a role binding. Needs `iam.member.list` on its parent, the
+    /// organization or the project.
     pub async fn get_role_binding(
         &self,
         mut request: GetRoleBindingRequest,
     ) -> ::core::result::Result<RoleBinding, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/roleBindings/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/roleBindings/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/roleBindings/*",
+                                "projects/*/roleBindings/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
-    /// Lists an organization's role bindings, active and pending, oldest
-    /// first, optionally only a member's or a project's, or only those that
-    /// apply to one resource.
-    /// Needs
-    /// `iam.member.list` on the organization. With the parent
-    /// `organizations/-` it lists the caller's own active bindings in every
-    /// organization and needs no permission; `member` must be empty there.
+    /// Lists role bindings, oldest first, optionally only a member's, or only
+    /// those that apply to one resource.
+    ///
+    /// With an organization as the parent, lists every binding in it, active
+    /// and pending: the organization's own and those of each of its projects.
+    /// That list can be limited to one project's with `project`. Needs
+    /// `iam.member.list` on the organization.
+    ///
+    /// With a project as the parent, lists that project's bindings alone,
+    /// never the organization's, though those apply in the project too.
+    /// Needs `iam.member.list` on the project; `project` must be empty.
+    ///
+    /// With the parent `organizations/-`, lists the caller's own active
+    /// bindings in every organization and needs no permission; `member` must
+    /// be empty there.
     pub async fn list_role_bindings(
         &self,
         mut request: ListRoleBindingsRequest,
     ) -> ::core::result::Result<ListRoleBindingsResponse, ::origincloud_core::Error> {
-        let n0 = self
+        let name = self
             .service
             .relative_name("parent", &request.parent, &["resourcemanager"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "organizations/*")?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/roleBindings"),
-            )
-            .with_query(query)
-            .idempotent();
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/roleBindings"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/roleBindings"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Returns everything [`list_role_bindings`](Self::list_role_bindings) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
@@ -12063,21 +12120,21 @@ impl RoleBindingClient {
             },
         )
     }
-    /// Grants a role to a member. Needs `iam.role.assign` on the
-    /// organization, for a project binding as well, and every permission of
-    /// the role at the binding's scope: a permission held on the organization
-    /// counts for any scope, one held on a project only for that project. A
+    /// Grants a role to a member, on the parent: the organization, or one of
+    /// its projects. Needs `iam.role.assign` on the parent, and every
+    /// permission of the role there: a permission held on the organization
+    /// counts for any parent, one held on a project only for that project. A
     /// binding with `resources` needs every permission of the role on each
     /// resource it lists: a permission held on the resource's scope counts,
     /// and so does one held through a binding that lists the resource.
     /// Refused with `NOT_FOUND` when `member` names a user without an enabled
     /// account or a service account of another organization.
-    /// Refused with `CONFLICT` when the member already holds the role at that
-    /// scope with the same `resources`; a binding with other `resources`
+    /// Refused with `CONFLICT` when the member already holds the role under
+    /// that parent with the same `resources`; a binding with other `resources`
     /// stands beside it. Refused
     /// with `BAD_REQUEST`, naming the entry, when an entry of `resources` isn't
     /// a full name, is a resource of a kind that can't be listed, is outside
-    /// the binding's organization or project, or is listed twice; when
+    /// the parent, or is listed twice; when
     /// `resources` has more than 100 entries, or lists a kind of resource
     /// none of the role's permissions applies to. Refused with `BAD_REQUEST`
     /// when the member is a deleted service account, names no service agent
@@ -12086,16 +12143,25 @@ impl RoleBindingClient {
     /// account, bind `roles/iam.service-account-token-creator` with
     /// `resources` listing that account.
     ///
-    /// With `member` set to `user:{email}`, the account that verified the
-    /// address is bound, as above. If no enabled account has verified it, the
-    /// binding is created `role_binding::State::Pending`, organization-wide, and an invitation
-    /// email is sent to the address. That also needs `iam.member.create` on
-    /// the organization, and is refused with `BAD_REQUEST` when `project` or
-    /// `resources` is set and with `CONFLICT` when the address already holds a pending
-    /// binding of the role in the organization. An address more than one
-    /// account has verified is refused with `CONFLICT`. Repeated under its
-    /// `request_id`, the call answers with the binding it created, pending or
-    /// since activated.
+    /// With `member` set to `user:{email}` under an organization, the account
+    /// that verified the address is bound, as above. If no enabled account has
+    /// verified it, the binding is created `role_binding::State::Pending` and an invitation email
+    /// is sent to the address. That also needs `iam.member.create` on the
+    /// organization, and is refused with `BAD_REQUEST` when `resources` is
+    /// set. An address more than one account has verified is refused with
+    /// `CONFLICT`.
+    ///
+    /// With `member` set to `user:{email}` under a project, the binding is
+    /// always created `role_binding::State::Pending` and an invitation email is sent to the
+    /// address, whether or not an account has verified it. That needs
+    /// `iam.member.create` on the project as well, checked before the address
+    /// is looked up, and is refused with `BAD_REQUEST` when `resources` is
+    /// set.
+    ///
+    /// A pending binding is refused with `CONFLICT` when the address already
+    /// holds a pending binding of the role under the same parent. Repeated
+    /// under its `request_id`, the call answers with the binding it created,
+    /// pending or since activated.
     pub async fn create_role_binding(
         &self,
         mut request: CreateRoleBindingRequest,
@@ -12103,26 +12169,65 @@ impl RoleBindingClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self
+        let name = self
             .service
             .relative_name("parent", &request.parent, &["resourcemanager"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "organizations/*")?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request.role_binding.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "roleBinding"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/roleBindings"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .role_binding
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "roleBinding"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/roleBindings"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .role_binding
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "roleBinding"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/roleBindings"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
-    /// Removes a role binding. Needs `iam.role.revoke` on the organization
-    /// and every permission of the role at the binding's scope, as
+    /// Removes a role binding. Needs `iam.role.revoke` on its parent and
+    /// every permission of the role there, as
     /// CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
     /// when it is the organization's last organization-wide binding of
     /// `roles/owner`: bind another owner first. Deleting a pending binding
@@ -12138,20 +12243,48 @@ impl RoleBindingClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/roleBindings/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/roleBindings/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/roleBindings/*",
+                                "projects/*/roleBindings/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Replaces the list of resources a binding is limited to, and answers
@@ -12159,22 +12292,22 @@ impl RoleBindingClient {
     /// other field of a binding can change. The new list replaces the old one
     /// at once: the member keeps the role on every entry in both throughout,
     /// gains it on the entries added and loses it on those removed. An empty
-    /// list widens the binding to its whole scope. The new list is checked as
+    /// list widens the binding to its whole parent. The new list is checked as
     /// on CreateRoleBinding, and refused with `BAD_REQUEST` for the same
     /// entries.
     ///
-    /// Needs `iam.role.assign` on the organization, and every permission of
-    /// the role on each resource of the new list and of the old one, as
+    /// Needs `iam.role.assign` on the binding's parent, and every permission
+    /// of the role on each resource of the new list and of the old one, as
     /// CreateRoleBinding and DeleteRoleBinding need: a permission held on the
-    /// binding's scope counts, and so does one held through a binding that
-    /// lists the resource; for a binding on its whole scope, only one held on
-    /// that scope counts. Refused with `NOT_FOUND` when the organization has no
-    /// such binding, and with `BAD_REQUEST` when `update_mask` is empty or names
+    /// parent counts, and so does one held through a binding that lists the
+    /// resource; for a binding on its whole parent, only one held there
+    /// counts. Refused with `NOT_FOUND` when the parent has no such binding,
+    /// and with `BAD_REQUEST` when `update_mask` is empty or names
     /// another field, and for a pending binding, which is on the whole
     /// organization until it is active. Refused with `CONFLICT`, naming it,
-    /// when another binding of the role to the member at the binding's scope
+    /// when another binding of the role to the member under the same parent
     /// already has the new list, or, for an empty list, is on the whole
-    /// scope. Recorded in the audit log, naming the
+    /// parent. Recorded in the audit log, naming the
     /// entries added and removed, unless the list stayed the same. Repeated
     /// under its `request_id`, the call answers with the binding as it is now
     /// and changes nothing.
@@ -12185,35 +12318,79 @@ impl RoleBindingClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self
+        let name = self
             .service
             .relative_name(
                 "roleBinding.name",
                 request.role_binding.as_ref().map_or("", |m| m.name.as_str()),
                 &["iam"],
             )?;
-        let p0 = ::origincloud_core::path_value(
-            "roleBinding.name",
-            &n0,
-            "organizations/*/roleBindings/*",
-        )?;
         if let Some(m) = request.role_binding.as_mut() {
-            m.name = n0;
+            m.name = name;
         }
-        let body = ::origincloud_core::json_body(
-            request.role_binding.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(
-            &request,
-            &["roleBinding.name", "roleBinding"],
-        )?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::PATCH,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "roleBinding.name",
+            request.role_binding.as_ref().map_or("", |m| m.name.as_str()),
+            "organizations/*/roleBindings/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .role_binding
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["roleBinding.name", "roleBinding"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::PATCH,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "roleBinding.name",
+            request.role_binding.as_ref().map_or("", |m| m.name.as_str()),
+            "projects/*/roleBindings/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .role_binding
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["roleBinding.name", "roleBinding"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::PATCH,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "roleBinding.name",
+                            request
+                                .role_binding
+                                .as_ref()
+                                .map_or("", |m| m.name.as_str()),
+                            &[
+                                "organizations/*/roleBindings/*",
+                                "projects/*/roleBindings/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }
@@ -12895,8 +13072,8 @@ impl UserClient {
     /// once the caller's account has verified it, and returns the caller's
     /// profile, as GetUser does. Each binding becomes active under its own
     /// name with the caller as its member, while whoever created it still
-    /// holds every permission of its role in the organization; otherwise it
-    /// is dropped. An address not yet verified activates nothing. Calling it
+    /// holds every permission of its role under its parent, the organization
+    /// or the project; otherwise it is dropped. An address not yet verified activates nothing. Calling it
     /// again activates only what has been granted to the address since. A
     /// service account caller is refused with `BAD_REQUEST`; any user but the
     /// caller is `NOT_FOUND`.

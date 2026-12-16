@@ -785,6 +785,59 @@ async fn wait_waits_until_the_operation_is_done() {
     assert_eq!(client.consistency_token(), "v1.done");
 }
 
+/// An operation named in its region, such as a Kubernetes cluster's, is
+/// waited on at its own path, as a zonal one is.
+#[tokio::test]
+async fn wait_waits_on_an_operation_named_in_its_region() {
+    const REGIONAL: &str = "projects/p/regions/eu-central1/operations/op-2";
+    let server = FakeServer::start(|r| async move {
+        assert_eq!(r.method, "POST");
+        assert_eq!(r.path, format!("/v1beta1/{REGIONAL}:wait"));
+        let result = json!({"@type": "type.googleapis.com/x.Cluster", "name": "projects/p/regions/eu-central1/clusters/c1"});
+        Response::json(json!({"name": REGIONAL, "done": true, "response": result}).to_string())
+    })
+    .await;
+    let mut op: Operation<Value> = Operation::new(
+        service(&server),
+        serde_json::from_value(json!({ "name": REGIONAL })).unwrap(),
+        "x.Cluster",
+    );
+
+    let got = op.wait().await.unwrap();
+    assert_eq!(got["name"], "projects/p/regions/eu-central1/clusters/c1");
+}
+
+/// A name that is neither a zonal nor a regional operation's is refused
+/// before anything is sent.
+#[tokio::test]
+async fn wait_refuses_an_operation_name_of_another_form() {
+    let server =
+        FakeServer::start(|r| async move { panic!("unexpected call {} {}", r.method, r.path) })
+            .await;
+    for name in [
+        "op-1",
+        "operations/op-1",
+        "projects/p/operations/op-1",
+        "projects/p/zones/z/volumes/vol-1",
+        "projects/p/regions/../operations/op-1",
+        "organizations/o/regions/r/operations/op-1",
+    ] {
+        let mut op: Operation<Value> = Operation::new(
+            service(&server),
+            serde_json::from_value(json!({ "name": name })).unwrap(),
+            "x.Volume",
+        );
+        let err = op.wait().await.unwrap_err();
+        assert!(matches!(err, Error::InvalidRequest(_)), "{name}: {err:?}");
+        assert!(
+            err.to_string().contains(
+                "operation name must have the form projects/*/zones/*/operations/* or projects/*/regions/*/operations/*"
+            ),
+            "{name}: {err}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_failed_operation_returns_its_error() {
     let server = FakeServer::start(|_| async {
