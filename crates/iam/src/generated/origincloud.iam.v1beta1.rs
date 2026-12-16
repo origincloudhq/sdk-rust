@@ -12138,8 +12138,8 @@ impl RoleBindingClient {
     /// account or a service account of another organization, and when
     /// `service_account` names an account the organization doesn't have.
     /// Refused with `CONFLICT` when the member already holds the role at that
-    /// scope with the same `resources`, and, for now, also with other
-    /// `resources`: a member holds a role at one scope in one binding. Refused
+    /// scope with the same `resources`; a binding with other `resources`
+    /// stands beside it. Refused
     /// with `BAD_REQUEST`, naming the entry, when an entry of `resources` isn't
     /// a full name, is a resource of a kind that can't be listed, is outside
     /// the binding's organization or project, or is listed twice; when
@@ -12239,7 +12239,10 @@ impl RoleBindingClient {
     /// that scope counts. Refused with `NOT_FOUND` when the organization has no
     /// such binding, and with `BAD_REQUEST` when `update_mask` is empty or names
     /// another field, and for a pending binding, which is on the whole
-    /// organization until it is active. Recorded in the audit log, naming the
+    /// organization until it is active. Refused with `CONFLICT`, naming it,
+    /// when another binding of the role to the member at the binding's scope
+    /// already has the new list, or, for an empty list, is on the whole
+    /// scope. Recorded in the audit log, naming the
     /// entries added and removed, unless the list stayed the same. Repeated
     /// under its `request_id`, the call answers with the binding as it is now
     /// and changes nothing.
