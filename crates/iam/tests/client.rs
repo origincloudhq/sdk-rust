@@ -205,11 +205,10 @@ async fn create_role_binding_keeps_a_given_request_id() {
 
     RoleBindingClient::new(&client)
         .create_role_binding(CreateRoleBindingRequest {
-            parent: "organizations/o".to_owned(),
+            parent: "projects/p".to_owned(),
             role_binding: Some(RoleBinding {
                 member: "user:ada@example.com".to_owned(),
                 role: "roles/viewer".to_owned(),
-                project: "projects/p".to_owned(),
                 ..Default::default()
             }),
             request_id: "given".to_owned(),
@@ -222,10 +221,10 @@ async fn create_role_binding_keeps_a_given_request_id() {
         panic!("{calls:?}");
     };
     assert_eq!(created.method, "POST");
-    assert_eq!(created.path, "/v1beta1/organizations/o/roleBindings");
+    assert_eq!(created.path, "/v1beta1/projects/p/roleBindings");
     assert_eq!(
         json_of(created),
-        json!({"member": "user:ada@example.com", "role": "roles/viewer", "project": "projects/p"})
+        json!({"member": "user:ada@example.com", "role": "roles/viewer"})
     );
     assert_eq!(
         created.query_pairs(),
