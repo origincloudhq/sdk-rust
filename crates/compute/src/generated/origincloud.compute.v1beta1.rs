@@ -809,13 +809,15 @@ pub struct LaunchTemplateData {
     #[prost(string, tag = "3")]
     pub image_family: ::prost::alloc::string::String,
     /// The full name of the key pair whose public key is installed for
-    /// `login_user`, in the launch's project.
+    /// `login_user`, in the launch's project. Left empty, the instance is
+    /// launched without one: its login user is still created, with no SSH key
+    /// installed, so nobody can log in to it over SSH.
     #[prost(string, tag = "4")]
     pub key_pair: ::prost::alloc::string::String,
     /// The account to log in as: a user created at first boot that holds the
-    /// key pair. A POSIX user name of at most 32 lowercase letters, digits,
-    /// underscores and hyphens, starting with a letter or an underscore, and
-    /// not `root`. The image's `default_user` when left empty.
+    /// key pair, when there is one. A POSIX user name of at most 32 lowercase
+    /// letters, digits, underscores and hyphens, starting with a letter or an
+    /// underscore, and not `root`. The image's `default_user` when left empty.
     #[prost(string, tag = "5")]
     pub login_user: ::prost::alloc::string::String,
     /// The boot volume's size and storage class. The image's size on the
@@ -1018,13 +1020,15 @@ pub struct Instance {
     #[prost(string, tag = "5")]
     pub image_family: ::prost::alloc::string::String,
     /// The full name of the key pair whose public key is installed for
-    /// `login_user`, in the instance's project.
+    /// `login_user`, in the instance's project. Empty when the instance was
+    /// launched without one: its login user is still created, with no SSH key
+    /// installed, so nobody can log in to it over SSH.
     #[prost(string, tag = "6")]
     pub key_pair: ::prost::alloc::string::String,
     /// The account to log in as: a user created at first boot that holds the
-    /// key pair. A POSIX user name of at most 32 lowercase letters, digits,
-    /// underscores and hyphens, starting with a letter or an underscore, and
-    /// not `root`. The image's `default_user` when left empty.
+    /// key pair, when there is one. A POSIX user name of at most 32 lowercase
+    /// letters, digits, underscores and hyphens, starting with a letter or an
+    /// underscore, and not `root`. The image's `default_user` when left empty.
     #[prost(string, tag = "7")]
     pub login_user: ::prost::alloc::string::String,
     /// The boot volume: its size and storage class at launch, and the volume.
