@@ -207,6 +207,7 @@ pub struct FederatedCredential {
     pub state: i32,
     /// The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
     /// service agent, or `//iam.origincloudapis.eu/services/{service}` for a
     /// change the platform made itself.
@@ -276,7 +277,8 @@ pub struct GetFederatedCredentialRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListFederatedCredentialsRequest {
     /// The service account whose federated credentials to list,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The most federated credentials to return; the server clamps it, and 0
@@ -304,7 +306,8 @@ pub struct ListFederatedCredentialsResponse {
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateFederatedCredentialRequest {
     /// The `service_account::Type::Workload` service account to create the federated credential on,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The federated credential to create: its `display_name`, `issuer`,
@@ -349,6 +352,7 @@ pub struct HmacKey {
     pub state: i32,
     /// The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
     /// service agent, or `//iam.origincloudapis.eu/services/{service}` for a
     /// change the platform made itself.
@@ -431,7 +435,8 @@ pub struct GetHmacKeyRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListHmacKeysRequest {
     /// The service account whose keys to list,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The most keys to return; the server clamps it, and 0 means its
@@ -459,7 +464,8 @@ pub struct ListHmacKeysResponse {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateHmacKeyRequest {
     /// The `service_account::Type::External` service account to create the key for,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The key to create. Every field of it is the platform's: send it empty,
@@ -1002,7 +1008,7 @@ pub struct DeleteRoleBindingRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
-/// A credential of an organization for software.
+/// An identity of an organization or a project for software.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ServiceAccount {
     /// The service account's resource name.
@@ -1012,7 +1018,8 @@ pub struct ServiceAccount {
     #[prost(string, tag = "2")]
     pub display_name: ::prost::alloc::string::String,
     /// The service account's full name,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// which a role binding names it by as a member.
     #[prost(string, tag = "3")]
     pub member: ::prost::alloc::string::String,
@@ -1021,6 +1028,7 @@ pub struct ServiceAccount {
     pub state: i32,
     /// The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
     /// service agent, or `//iam.origincloudapis.eu/services/{service}` for a
     /// change the platform made itself.
@@ -1142,8 +1150,8 @@ pub struct GetServiceAccountRequest {
 /// The request for ListServiceAccounts.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListServiceAccountsRequest {
-    /// The organization whose service accounts to list,
-    /// `organizations/{organization}`.
+    /// The organization or the project whose own service accounts to list,
+    /// `organizations/{organization}` or `projects/{project}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The most service accounts to return; the server clamps it, and 0 means
@@ -1170,8 +1178,8 @@ pub struct ListServiceAccountsResponse {
 /// The request for CreateServiceAccount.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateServiceAccountRequest {
-    /// The organization to create the service account in,
-    /// `organizations/{organization}`.
+    /// The organization or the project to create the service account in,
+    /// `organizations/{organization}` or `projects/{project}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The service account to create: its `display_name` and `type`.
@@ -1210,6 +1218,7 @@ pub struct ServiceAccountKey {
     pub state: i32,
     /// The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
     /// service agent, or `//iam.origincloudapis.eu/services/{service}` for a
     /// change the platform made itself.
@@ -1331,7 +1340,8 @@ pub struct GetServiceAccountKeyRequest {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListServiceAccountKeysRequest {
     /// The service account whose keys to list,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The most keys to return; the server clamps it, and 0 means its
@@ -1359,7 +1369,8 @@ pub struct ListServiceAccountKeysResponse {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateServiceAccountKeyRequest {
     /// The `service_account::Type::External` service account to create the key for,
-    /// `organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `organizations/{organization}/serviceAccounts/{service_account}` or
+    /// `projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The key to create. Every field of it is the platform's: send it empty,
@@ -10782,30 +10793,58 @@ impl FederatedCredentialClient {
         }
     }
     /// Returns a federated credential, deleted or not. Needs
-    /// `iam.service_account.list` on the organization.
+    /// `iam.service_account.get` on the service account.
     pub async fn get_federated_credential(
         &self,
         mut request: GetFederatedCredentialRequest,
     ) -> ::core::result::Result<FederatedCredential, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/federatedCredentials/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/federatedCredentials/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/federatedCredentials/*",
+                                "projects/*/serviceAccounts/*/federatedCredentials/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Lists a service account's federated credentials, oldest first. Deleted
     /// ones are listed only when `show_deleted` is set. Needs
-    /// `iam.service_account.list` on the organization.
+    /// `iam.service_account.get` on the service account.
     pub async fn list_federated_credentials(
         &self,
         mut request: ListFederatedCredentialsRequest,
@@ -10813,20 +10852,48 @@ impl FederatedCredentialClient {
         ListFederatedCredentialsResponse,
         ::origincloud_core::Error,
     > {
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/federatedCredentials"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/federatedCredentials"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/federatedCredentials"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Returns everything [`list_federated_credentials`](Self::list_federated_credentials) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
@@ -10853,7 +10920,7 @@ impl FederatedCredentialClient {
     /// Creates a federated credential on an active `service_account::Type::Workload` service
     /// account. Anyone whose token matches it acts as the service account, so
     /// creating one needs `iam.service_account.create` and
-    /// `iam.service_account.act_as` on the organization: the right to act as
+    /// `iam.service_account.act_as` on the service account: the right to act as
     /// the account yourself. Refused with `INVALID_ARGUMENT` when a condition
     /// contains `*`, or when no condition names an identity that never
     /// changes: `repository_id` or `repository_owner_id` for GitHub Actions'
@@ -10868,36 +10935,74 @@ impl FederatedCredentialClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request
-                .federated_credential
-                .as_ref()
-                .unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(
-            &request,
-            &["parent", "federatedCredential"],
-        )?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/federatedCredentials"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .federated_credential
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "federatedCredential"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/federatedCredentials"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .federated_credential
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "federatedCredential"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/federatedCredentials"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Deletes a federated credential: no token is exchanged for it from then
     /// on, and an access token already exchanged for it is refused on its
     /// next request. It stays readable as `federated_credential::State::Deleted`. Deleting a deleted one
-    /// succeeds. Needs `iam.service_account.revoke` on the organization.
+    /// succeeds. Needs `iam.service_account.revoke` on the service account.
     pub async fn delete_federated_credential(
         &self,
         mut request: DeleteFederatedCredentialRequest,
@@ -10908,20 +11013,48 @@ impl FederatedCredentialClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/federatedCredentials/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/federatedCredentials/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/federatedCredentials/*",
+                                "projects/*/serviceAccounts/*/federatedCredentials/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }
@@ -10957,9 +11090,9 @@ impl FederatedCredentialClient {
 ///
 /// Keys are managed with `iam.hmac_key.get`, `iam.hmac_key.list`,
 /// `iam.hmac_key.create`, `iam.hmac_key.rotate` and `iam.hmac_key.delete` on
-/// the service account's organization. Creating or rotating one hands out
-/// the account's identity, so it needs `iam.service_account.act_as` on the
-/// organization as well.
+/// the service account: a role binding on its project or its organization.
+/// Creating or rotating one hands out the account's identity, so it needs
+/// `iam.service_account.act_as` on the service account as well.
 #[derive(Clone, Debug)]
 pub struct HmacKeyClient {
     service: ::origincloud_core::Service,
@@ -10982,48 +11115,104 @@ impl HmacKeyClient {
         }
     }
     /// Returns an HMAC key, deleted or not; never its secret. Needs
-    /// `iam.hmac_key.get` on the organization.
+    /// `iam.hmac_key.get` on the service account.
     pub async fn get_hmac_key(
         &self,
         mut request: GetHmacKeyRequest,
     ) -> ::core::result::Result<HmacKey, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/hmacKeys/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/hmacKeys/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/hmacKeys/*",
+                                "projects/*/serviceAccounts/*/hmacKeys/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Lists a service account's HMAC keys, oldest first; never a secret.
     /// Deleted ones are listed only when `show_deleted` is set. Needs
-    /// `iam.hmac_key.list` on the organization.
+    /// `iam.hmac_key.list` on the service account.
     pub async fn list_hmac_keys(
         &self,
         mut request: ListHmacKeysRequest,
     ) -> ::core::result::Result<ListHmacKeysResponse, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/hmacKeys"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/hmacKeys"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/hmacKeys"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Returns everything [`list_hmac_keys`](Self::list_hmac_keys) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
@@ -11050,7 +11239,7 @@ impl HmacKeyClient {
     /// returns its secret in `secret`, in this response only: store it now.
     /// Whoever holds the secret signs S3 requests as the service account, so
     /// creating a key needs `iam.hmac_key.create` and
-    /// `iam.service_account.act_as` on the organization. A service account has
+    /// `iam.service_account.act_as` on the service account. A service account has
     /// at most 10 keys that aren't deleted; an 11th is refused with
     /// `CONFLICT`. A `service_account::Type::Workload` service account never has a key: it is refused
     /// with `INVALID_ARGUMENT`.
@@ -11061,24 +11250,56 @@ impl HmacKeyClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request.hmac_key.as_ref().unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "hmacKey"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/hmacKeys"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.hmac_key.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "hmacKey"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/hmacKeys"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request.hmac_key.as_ref().unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(&request, &["parent", "hmacKey"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/hmacKeys"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Replaces an active HMAC key with a new one: issues a key for the same
@@ -11089,7 +11310,7 @@ impl HmacKeyClient {
     /// deleted in the same step, rotating never exceeds the limit of 10 keys.
     /// Rotating a deleted key is refused with `CONFLICT`. Needs
     /// `iam.hmac_key.rotate` and `iam.service_account.act_as` on the
-    /// organization.
+    /// service account.
     pub async fn rotate_hmac_key(
         &self,
         mut request: RotateHmacKeyRequest,
@@ -11097,27 +11318,55 @@ impl HmacKeyClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/hmacKeys/*",
-        )?;
-        request.name = n0;
-        let body = ::origincloud_core::json_body(&request)?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}:rotate"),
-            )
-            .with_body(body)
-            .idempotent();
+        ) {
+            let body = ::origincloud_core::json_body(&request)?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}:rotate"),
+                )
+                .with_body(body)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/hmacKeys/*",
+        ) {
+            let body = ::origincloud_core::json_body(&request)?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}:rotate"),
+                )
+                .with_body(body)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/hmacKeys/*",
+                                "projects/*/serviceAccounts/*/hmacKeys/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Deletes an HMAC key, which revokes it: S3 requests signed with it are
     /// refused from then on. A request the S3 endpoint is already serving
     /// finishes. The key stays readable as `hmac_key::State::Deleted`, and its access key id is
     /// never given to another key. Deleting a deleted key succeeds. Needs
-    /// `iam.hmac_key.delete` on the organization.
+    /// `iam.hmac_key.delete` on the service account.
     pub async fn delete_hmac_key(
         &self,
         mut request: DeleteHmacKeyRequest,
@@ -11128,20 +11377,48 @@ impl HmacKeyClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/hmacKeys/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/hmacKeys/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/hmacKeys/*",
+                                "projects/*/serviceAccounts/*/hmacKeys/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }
@@ -12007,9 +12284,14 @@ impl RoleBindingClient {
 }
 /// Calls `ServiceAccountService`.
 ///
-/// Service accounts: an organization's identities for software, which never
-/// log in interactively. A new service account holds no role: grant it one
-/// with a role binding on its `member`. Software with an OIDC token of its
+/// Service accounts: identities for software, which never log in
+/// interactively. A service account belongs to an organization or to one of
+/// its projects, and never moves. Access to a project's service account can
+/// be granted on that project alone: a role binding on a project reaches the
+/// project's own service accounts and no other, one on the organization
+/// reaches every service account in it. A new service account holds no role:
+/// grant it one with a role binding on its `member`, in its organization or
+/// any of its projects. Software with an OIDC token of its
 /// own, such as a CI job, acts as a `service_account::Type::Workload` service account through a
 /// federated credential (FederatedCredentialService). Software with none,
 /// such as a job on a server of your own, acts as an `service_account::Type::External` one with a
@@ -12037,46 +12319,104 @@ impl ServiceAccountClient {
         }
     }
     /// Returns a service account, deleted or not. Needs
-    /// `iam.service_account.list` on the organization.
+    /// `iam.service_account.get` on the service account.
     pub async fn get_service_account(
         &self,
         mut request: GetServiceAccountRequest,
     ) -> ::core::result::Result<ServiceAccount, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
-    /// Lists an organization's service accounts, oldest first. Deleted ones
-    /// are listed only when `show_deleted` is set. Needs
-    /// `iam.service_account.list` on the organization.
+    /// Lists the service accounts of an organization or a project, oldest
+    /// first: an organization's list holds its own service accounts, not its
+    /// projects'. Deleted ones are listed only when `show_deleted` is set.
+    /// Needs `iam.service_account.list` on the organization or the project.
     pub async fn list_service_accounts(
         &self,
         mut request: ListServiceAccountsRequest,
     ) -> ::core::result::Result<ListServiceAccountsResponse, ::origincloud_core::Error> {
-        let n0 = self
+        let name = self
             .service
             .relative_name("parent", &request.parent, &["resourcemanager"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "organizations/*")?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/serviceAccounts"),
-            )
-            .with_query(query)
-            .idempotent();
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/serviceAccounts"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/serviceAccounts"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Returns everything [`list_service_accounts`](Self::list_service_accounts) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
@@ -12099,9 +12439,10 @@ impl ServiceAccountClient {
             },
         )
     }
-    /// Creates a service account. It has no credential yet: give a
-    /// `service_account::Type::Workload` one a federated credential, an `service_account::Type::External` one a key. Needs
-    /// `iam.service_account.create` on the organization.
+    /// Creates a service account in an organization or a project. It has no
+    /// credential yet: give a `service_account::Type::Workload` one a federated credential, an
+    /// `service_account::Type::External` one a key. Needs `iam.service_account.create` on the
+    /// organization or the project.
     pub async fn create_service_account(
         &self,
         mut request: CreateServiceAccountRequest,
@@ -12109,33 +12450,75 @@ impl ServiceAccountClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self
+        let name = self
             .service
             .relative_name("parent", &request.parent, &["resourcemanager"])?;
-        let p0 = ::origincloud_core::path_value("parent", &n0, "organizations/*")?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request
-                .service_account
-                .as_ref()
-                .unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(&request, &["parent", "serviceAccount"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/serviceAccounts"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "organizations/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .service_account
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "serviceAccount"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/serviceAccounts"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .service_account
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "serviceAccount"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/serviceAccounts"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &["organizations/*", "projects/*"][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Deletes a service account for good: its credential is refused from
     /// then on, an access token it already holds is refused on its next
     /// request, and every role binding it holds, in any organization, is
     /// removed. It stays readable as `service_account::State::Deleted`. Deleting a deleted service
-    /// account succeeds. Needs `iam.service_account.revoke` on the
-    /// organization.
+    /// account succeeds. Needs `iam.service_account.revoke` on the service
+    /// account.
     pub async fn delete_service_account(
         &self,
         mut request: DeleteServiceAccountRequest,
@@ -12146,20 +12529,48 @@ impl ServiceAccountClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }
@@ -12197,31 +12608,59 @@ impl ServiceAccountKeyClient {
     }
     /// Returns a service account key's public metadata, deleted or not; never
     /// its private key. Needs `iam.service_account_key.get` on the
-    /// organization.
+    /// service account.
     pub async fn get_service_account_key(
         &self,
         mut request: GetServiceAccountKeyRequest,
     ) -> ::core::result::Result<ServiceAccountKey, ::origincloud_core::Error> {
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/keys/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/keys/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/keys/*",
+                                "projects/*/serviceAccounts/*/keys/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Lists a service account's keys, oldest first, by their public
     /// metadata; never a private key. Deleted ones are listed only when
     /// `show_deleted` is set. Needs `iam.service_account_key.list` on the
-    /// organization.
+    /// service account.
     pub async fn list_service_account_keys(
         &self,
         mut request: ListServiceAccountKeysRequest,
@@ -12229,20 +12668,48 @@ impl ServiceAccountKeyClient {
         ListServiceAccountKeysResponse,
         ::origincloud_core::Error,
     > {
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let query = ::origincloud_core::query(&request, &["parent"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::GET,
-                format!("/v1beta1/{p0}/keys"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/keys"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["parent"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::GET,
+                    format!("/v1beta1/{p0}/keys"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Returns everything [`list_service_account_keys`](Self::list_service_account_keys) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
@@ -12269,7 +12736,7 @@ impl ServiceAccountKeyClient {
     /// returns its private key in `credentials_file`, in this response only:
     /// store it now. Whoever holds the file acts as the service account, so
     /// creating a key needs `iam.service_account_key.create` and
-    /// `iam.service_account.act_as` on the organization. A service account has
+    /// `iam.service_account.act_as` on the service account. A service account has
     /// at most 10 keys that aren't deleted; an 11th is refused with
     /// `CONFLICT`. A `service_account::Type::Workload` service account never has a key: it is refused
     /// with `INVALID_ARGUMENT`.
@@ -12280,36 +12747,74 @@ impl ServiceAccountKeyClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("parent", &request.parent, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("parent", &request.parent, &["iam"])?;
+        request.parent = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "parent",
-            &n0,
+            &request.parent,
             "organizations/*/serviceAccounts/*",
-        )?;
-        request.parent = n0;
-        let body = ::origincloud_core::json_body(
-            request
-                .service_account_key
-                .as_ref()
-                .unwrap_or(&::core::default::Default::default()),
-        )?;
-        let query = ::origincloud_core::query(
-            &request,
-            &["parent", "serviceAccountKey"],
-        )?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::POST,
-                format!("/v1beta1/{p0}/keys"),
-            )
-            .with_body(body)
-            .with_query(query)
-            .idempotent();
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .service_account_key
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "serviceAccountKey"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/keys"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "parent",
+            &request.parent,
+            "projects/*/serviceAccounts/*",
+        ) {
+            let body = ::origincloud_core::json_body(
+                request
+                    .service_account_key
+                    .as_ref()
+                    .unwrap_or(&::core::default::Default::default()),
+            )?;
+            let query = ::origincloud_core::query(
+                &request,
+                &["parent", "serviceAccountKey"],
+            )?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::POST,
+                    format!("/v1beta1/{p0}/keys"),
+                )
+                .with_body(body)
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "parent",
+                            &request.parent,
+                            &[
+                                "organizations/*/serviceAccounts/*",
+                                "projects/*/serviceAccounts/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
     /// Deletes a service account key: no assertion signed with it is
     /// exchanged from then on. It stays readable as `service_account_key::State::Deleted`. Deleting a
     /// deleted one succeeds. Needs `iam.service_account_key.delete` on the
-    /// organization.
+    /// service account.
     pub async fn delete_service_account_key(
         &self,
         mut request: DeleteServiceAccountKeyRequest,
@@ -12320,20 +12825,48 @@ impl ServiceAccountKeyClient {
         if request.request_id.is_empty() {
             request.request_id = ::origincloud_core::new_request_id();
         }
-        let n0 = self.service.relative_name("name", &request.name, &["iam"])?;
-        let p0 = ::origincloud_core::path_value(
+        let name = self.service.relative_name("name", &request.name, &["iam"])?;
+        request.name = name;
+        let call = if let Ok(p0) = ::origincloud_core::path_value(
             "name",
-            &n0,
+            &request.name,
             "organizations/*/serviceAccounts/*/keys/*",
-        )?;
-        request.name = n0;
-        let query = ::origincloud_core::query(&request, &["name"])?;
-        let call = ::origincloud_core::Request::new(
-                ::origincloud_core::Method::DELETE,
-                format!("/v1beta1/{p0}"),
-            )
-            .with_query(query)
-            .idempotent();
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else if let Ok(p0) = ::origincloud_core::path_value(
+            "name",
+            &request.name,
+            "projects/*/serviceAccounts/*/keys/*",
+        ) {
+            let query = ::origincloud_core::query(&request, &["name"])?;
+            ::origincloud_core::Request::new(
+                    ::origincloud_core::Method::DELETE,
+                    format!("/v1beta1/{p0}"),
+                )
+                .with_query(query)
+                .idempotent()
+        } else {
+            return Err(
+                ::origincloud_core::no_binding(
+                    &[
+                        (
+                            "name",
+                            &request.name,
+                            &[
+                                "organizations/*/serviceAccounts/*/keys/*",
+                                "projects/*/serviceAccounts/*/keys/*",
+                            ][..],
+                        ),
+                    ],
+                ),
+            );
+        };
         self.service.call(call).await
     }
 }
