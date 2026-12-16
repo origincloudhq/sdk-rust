@@ -17,8 +17,9 @@ pub struct Cluster {
     /// Where the cluster is in its lifecycle.
     #[prost(enumeration = "cluster::State", tag = "3")]
     pub state: i32,
-    /// Why the cluster is `cluster::State::Failed`, or why the change an `cluster::State::Updating` cluster is
-    /// making was refused; empty otherwise.
+    /// Why the cluster is `cluster::State::Failed`, why the change an `cluster::State::Updating` cluster is
+    /// making was refused, or how far a `cluster::State::Deleting` cluster's delete has got;
+    /// empty otherwise.
     #[prost(string, tag = "4")]
     pub state_reason: ::prost::alloc::string::String,
     /// The URL of the cluster's Kubernetes API server, `<https://{host}:{port}`.>
@@ -84,7 +85,9 @@ pub mod cluster {
         /// answering. If the change was refused, `state_reason` says why while
         /// it is tried again.
         Updating = 3,
-        /// Being deleted.
+        /// Being deleted: its node pools first, then its control plane.
+        /// `state_reason` says how far that has got, such as `deleting 2 node
+        /// pools, 5 nodes left`, then `removing the control plane`.
         Deleting = 4,
         /// Its control plane couldn't be brought up or removed; `state_reason`
         /// says why. It can be deleted again.
@@ -3627,10 +3630,16 @@ impl ClusterClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Deletes a cluster: its control plane, its endpoint and the data in its
-    /// datastore, for good. Needs `kubernetes.cluster.delete` on the cluster.
-    /// The cluster is `cluster::State::Deleting` at once; the operation is done once it is
-    /// gone, after which reading it answers `NOT_FOUND`.
+    /// Deletes a cluster: its node pools and their nodes, then its control
+    /// plane, its endpoint and the data in its datastore, for good. Needs
+    /// `kubernetes.cluster.delete` on the cluster. The cluster and every one
+    /// of its node pools are `cluster::State::Deleting` at once, and the pools' running
+    /// operations fail; the control plane is removed only once no node pool
+    /// is left, and `state_reason` says how far the delete has got. The
+    /// operation is done once the cluster is gone, after which reading it
+    /// answers `NOT_FOUND`. If a node pool can't be removed, the cluster is
+    /// `cluster::State::Failed`, naming the node pool and why, its control plane kept, and
+    /// the operation fails; delete it again once that is resolved.
     ///
     /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
     pub async fn delete_cluster(
