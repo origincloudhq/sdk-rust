@@ -4934,10 +4934,10 @@ impl<'de> serde::Deserialize<'de> for UpdateKeyRequest {
 /// A key's grants.
 ///
 /// Making, renewing and deleting a grant needs `kms.grant.create`,
-/// `kms.grant.update` and `kms.grant.delete` on the key's project, which the
+/// `kms.grant.update` and `kms.grant.delete` on the key, which the
 /// platform's own services hold where you let them use your keys; none of
 /// them lets the holder use the key itself. Reading and listing need
-/// `kms.grant.get` and `kms.grant.list`.
+/// `kms.grant.get` and `kms.grant.list` on the key.
 #[derive(Clone, Debug)]
 pub struct GrantClient {
     service: ::origincloud_core::Service,
@@ -4962,7 +4962,7 @@ impl GrantClient {
     /// Returns a grant that hasn't expired; an expired one is `NOT_FOUND`. A
     /// grant made moments ago may be refused with `SERVICE_UNAVAILABLE`,
     /// retryable, until its zone's change arrives. Needs `kms.grant.get` on
-    /// the project.
+    /// the key.
     pub async fn get_grant(
         &self,
         mut request: GetGrantRequest,
@@ -4985,7 +4985,7 @@ impl GrantClient {
     }
     /// Lists a key's grants that haven't expired, in every zone, ordered by
     /// name. A grant made moments ago may be missing from the list until its
-    /// zone's change arrives. Needs `kms.grant.list` on the project.
+    /// zone's change arrives. Needs `kms.grant.list` on the key.
     pub async fn list_grants(
         &self,
         mut request: ListGrantsRequest,
@@ -5031,7 +5031,7 @@ impl GrantClient {
     /// the region's, an empty encryption context, or a `ttl` outside 1 to 60
     /// minutes, with `CONFLICT` for a key that isn't enabled, and with
     /// `FORBIDDEN` for an encryption context retired on the key. Needs
-    /// `kms.grant.create` on the project.
+    /// `kms.grant.create` on the key.
     pub async fn create_grant(
         &self,
         mut request: CreateGrantRequest,
@@ -5062,7 +5062,7 @@ impl GrantClient {
     /// Extends a grant that hasn't expired to `ttl` from now. An expired
     /// grant isn't renewed: `CONFLICT`, and a new one is made instead. A grant
     /// whose encryption context was retired on the key since isn't renewed
-    /// either: `FORBIDDEN`. Needs `kms.grant.update` on the project.
+    /// either: `FORBIDDEN`. Needs `kms.grant.update` on the key.
     pub async fn renew_grant(
         &self,
         mut request: RenewGrantRequest,
@@ -5083,7 +5083,7 @@ impl GrantClient {
         self.service.call(call).await
     }
     /// Ends a grant before it expires: from then on it opens nothing. Needs
-    /// `kms.grant.delete` on the project.
+    /// `kms.grant.delete` on the key.
     pub async fn delete_grant(
         &self,
         mut request: DeleteGrantRequest,
@@ -5121,6 +5121,11 @@ impl GrantClient {
 /// context it was made with. A signing key signs with ECDSA over P-256 and
 /// SHA-256 (ASN.1 DER signatures) or with Ed25519; its public keys are read
 /// with GetPublicKey.
+///
+/// Creating and listing keys need their permission on the project. Every
+/// other method needs its permission on the key, which a role binding on
+/// the organization or the project gives for each of its keys, and one
+/// limited to a list of `resources` for the keys it lists alone.
 #[derive(Clone, Debug)]
 pub struct KeyClient {
     service: ::origincloud_core::Service,
@@ -5142,7 +5147,7 @@ impl KeyClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns a key, deleted or not. Needs `kms.key.get` on the project.
+    /// Returns a key, deleted or not. Needs `kms.key.get` on the key.
     pub async fn get_key(
         &self,
         mut request: GetKeyRequest,
@@ -5233,7 +5238,7 @@ impl KeyClient {
     /// deleted key can't be changed: undelete it first. A key the platform
     /// manages (`platform_managed`) is refused with `FORBIDDEN`, even when the
     /// request would change nothing. Needs
-    /// `kms.key.update` on the project.
+    /// `kms.key.update` on the key.
     pub async fn update_key(
         &self,
         mut request: UpdateKeyRequest,
@@ -5274,7 +5279,7 @@ impl KeyClient {
     /// `destroy_delay`. Until then UndeleteKey restores it, disabled. After it,
     /// nothing it encrypted can ever be decrypted again. Deleting a deleted key
     /// succeeds and changes nothing. A key the platform manages is refused with
-    /// `FORBIDDEN`, deleted or not. Needs `kms.key.delete` on the project.
+    /// `FORBIDDEN`, deleted or not. Needs `kms.key.delete` on the key.
     pub async fn delete_key(
         &self,
         mut request: DeleteKeyRequest,
@@ -5302,7 +5307,7 @@ impl KeyClient {
     /// `key::State::Disabled`, to be enabled with UpdateKey. Refused with `CONFLICT` for a
     /// key that isn't deleted, or whose `purge_time` has passed, and with
     /// `FORBIDDEN` for a key the platform manages. Needs `kms.key.undelete` on
-    /// the project, which `kms.key.delete` doesn't include.
+    /// the key, which `kms.key.delete` doesn't include.
     pub async fn undelete_key(
         &self,
         mut request: UndeleteKeyRequest,
@@ -5330,7 +5335,7 @@ impl KeyClient {
     /// and signatures use it, and every earlier version still decrypts and
     /// its public key stays readable. Refused with `CONFLICT` for a key that
     /// isn't enabled, and with `FORBIDDEN` for a key the platform manages.
-    /// Needs `kms.key.rotate` on the project.
+    /// Needs `kms.key.rotate` on the key.
     pub async fn rotate_key(
         &self,
         mut request: RotateKeyRequest,
@@ -5364,7 +5369,7 @@ impl KeyClient {
     /// changes nothing. Refused with `FORBIDDEN` for a key the platform doesn't
     /// manage and for anyone but a platform service agent, and with
     /// `BAD_REQUEST` for an empty context. Needs `kms.key.retire_context` on
-    /// the project, which no customer role holds.
+    /// the key, which no customer role holds.
     pub async fn retire_encryption_context(
         &self,
         mut request: RetireEncryptionContextRequest,
@@ -5393,7 +5398,7 @@ impl KeyClient {
     /// with a data key from GenerateDataKey. Refused with `CONFLICT` for a key
     /// that isn't enabled, with `BAD_REQUEST` for a signing key, and with
     /// `FORBIDDEN` under a context retired on the key. Needs `kms.key.encrypt`
-    /// on the project.
+    /// on the key.
     pub async fn encrypt(
         &self,
         mut request: EncryptRequest,
@@ -5418,7 +5423,7 @@ impl KeyClient {
     /// ciphertext that doesn't decrypt under this key and context, with
     /// `CONFLICT` for a key that isn't enabled, and with `FORBIDDEN` under a
     /// context retired on the key, whatever the ciphertext. Needs
-    /// `kms.key.decrypt` on the project.
+    /// `kms.key.decrypt` on the key.
     pub async fn decrypt(
         &self,
         mut request: DecryptRequest,
@@ -5443,7 +5448,7 @@ impl KeyClient {
     /// Encrypt your data with the plaintext, keep only the ciphertext beside
     /// it, and recover the data key with Decrypt when you need it. Refused
     /// with `FORBIDDEN` under a context retired on the key. Needs
-    /// `kms.key.generate_data_key` on the project.
+    /// `kms.key.generate_data_key` on the key.
     pub async fn generate_data_key(
         &self,
         mut request: GenerateDataKeyRequest,
@@ -5467,7 +5472,7 @@ impl KeyClient {
     /// version `key_version` names. ECDSA hashes
     /// the data with SHA-256 itself: send the data, not a digest. Refused with
     /// `CONFLICT` for a key that isn't enabled, and with `BAD_REQUEST` for an
-    /// `key::Purpose::EncryptDecrypt` key. Needs `kms.key.sign` on the project.
+    /// `key::Purpose::EncryptDecrypt` key. Needs `kms.key.sign` on the key.
     pub async fn sign(
         &self,
         mut request: SignRequest,
@@ -5490,7 +5495,7 @@ impl KeyClient {
     /// Returns a signing key version's public key, to verify its signatures
     /// with. Answered for a disabled or deleted key too, until its material is
     /// destroyed. Refused with `BAD_REQUEST` for an `key::Purpose::EncryptDecrypt` key.
-    /// Needs `kms.key.get_public_key` on the project.
+    /// Needs `kms.key.get_public_key` on the key.
     pub async fn get_public_key(
         &self,
         mut request: GetPublicKeyRequest,
