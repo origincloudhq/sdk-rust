@@ -216,6 +216,34 @@ pub struct BreakGlassCredentials {
     #[prost(message, optional, tag = "2")]
     pub expire_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
 }
+/// The request for GenerateNodeJoinToken.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GenerateNodeJoinTokenRequest {
+    /// The cluster the calling instance joins: the full name its user data
+    /// names.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The response of GenerateNodeJoinToken: what a node needs to join its
+/// cluster.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GenerateNodeJoinTokenResponse {
+    /// The URL of the cluster's API server, `<https://`> and its host and port.
+    #[prost(string, tag = "1")]
+    pub endpoint: ::prost::alloc::string::String,
+    /// The certificate authority the API server's certificate is checked
+    /// against, PEM-encoded.
+    #[prost(string, tag = "2")]
+    pub cluster_ca_certificate: ::prost::alloc::string::String,
+    /// The bootstrap token, `<id>.<secret>`. It is generated for this response
+    /// alone and isn't kept by Origin: hand it to the node's join and discard
+    /// it.
+    #[prost(string, tag = "3")]
+    pub token: ::prost::alloc::string::String,
+    /// When the token expires, 15 minutes after it was generated.
+    #[prost(message, optional, tag = "4")]
+    pub expire_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+}
 /// A group of a cluster's worker nodes, all alike, in one zone of the
 /// cluster's region.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1550,6 +1578,294 @@ impl<'de> serde::Deserialize<'de> for DeleteNodePoolRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.kubernetes.v1beta1.DeleteNodePoolRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GenerateNodeJoinTokenRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GenerateNodeJoinTokenRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GenerateNodeJoinTokenRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GenerateNodeJoinTokenRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GenerateNodeJoinTokenRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GenerateNodeJoinTokenResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.endpoint.is_empty() {
+            len += 1;
+        }
+        if !self.cluster_ca_certificate.is_empty() {
+            len += 1;
+        }
+        if !self.token.is_empty() {
+            len += 1;
+        }
+        if self.expire_time.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenResponse",
+                len,
+            )?;
+        if !self.endpoint.is_empty() {
+            struct_ser.serialize_field("endpoint", &self.endpoint)?;
+        }
+        if !self.cluster_ca_certificate.is_empty() {
+            struct_ser
+                .serialize_field("clusterCaCertificate", &self.cluster_ca_certificate)?;
+        }
+        if !self.token.is_empty() {
+            struct_ser.serialize_field("token", &self.token)?;
+        }
+        if let Some(v) = self.expire_time.as_ref() {
+            struct_ser.serialize_field("expireTime", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GenerateNodeJoinTokenResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "endpoint",
+            "cluster_ca_certificate",
+            "clusterCaCertificate",
+            "token",
+            "expire_time",
+            "expireTime",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Endpoint,
+            ClusterCaCertificate,
+            Token,
+            ExpireTime,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "endpoint" => Ok(GeneratedField::Endpoint),
+                            "clusterCaCertificate" | "cluster_ca_certificate" => {
+                                Ok(GeneratedField::ClusterCaCertificate)
+                            }
+                            "token" => Ok(GeneratedField::Token),
+                            "expireTime" | "expire_time" => {
+                                Ok(GeneratedField::ExpireTime)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GenerateNodeJoinTokenResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GenerateNodeJoinTokenResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut endpoint__ = None;
+                let mut cluster_ca_certificate__ = None;
+                let mut token__ = None;
+                let mut expire_time__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Endpoint => {
+                            if endpoint__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("endpoint"));
+                            }
+                            endpoint__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ClusterCaCertificate => {
+                            if cluster_ca_certificate__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("clusterCaCertificate"),
+                                );
+                            }
+                            cluster_ca_certificate__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Token => {
+                            if token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("token"));
+                            }
+                            token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ExpireTime => {
+                            if expire_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("expireTime"));
+                            }
+                            expire_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GenerateNodeJoinTokenResponse {
+                    endpoint: endpoint__.unwrap_or_default(),
+                    cluster_ca_certificate: cluster_ca_certificate__.unwrap_or_default(),
+                    token: token__.unwrap_or_default(),
+                    expire_time: expire_time__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.GenerateNodeJoinTokenResponse",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -3704,6 +4020,51 @@ impl ClusterClient {
             )
             .with_query(query)
             .idempotent();
+        self.service.call(call).await
+    }
+    /// Generates the token a node uses to join the cluster: a bootstrap
+    /// token, with the cluster's endpoint and the certificate authority its
+    /// API server's certificate is checked against. A node's image calls it
+    /// once, as it boots, and you don't need to call it yourself.
+    ///
+    /// Only an instance of one of the cluster's node pools may call it, with
+    /// its instance credential, running as the cluster's node service account.
+    /// Any other caller is refused with `PERMISSION_DENIED`, a person's or a
+    /// service account's own token included. Each instance gets one token, at
+    /// its first call; a second call is refused with `FAILED_PRECONDITION`.
+    /// So is a call for a cluster that isn't `cluster::State::Running` or `cluster::State::Updating`, or for
+    /// an instance that isn't starting or running, or whose node pool is being
+    /// deleted.
+    ///
+    /// The token is issued once per instance. It is removed from the cluster
+    /// shortly after the instance's node has registered, and it expires 15
+    /// minutes after it was generated: until then the cluster accepts it, as
+    /// it does any bootstrap token. It can only register a node: it belongs
+    /// to the group the cluster binds node registration to, and to no other.
+    ///
+    /// An instance whose call was answered but that didn't join, because the
+    /// answer was lost or its boot failed after it, can't get another token:
+    /// replace the instance. Its node pool doesn't replace it on its own.
+    pub async fn generate_node_join_token(
+        &self,
+        mut request: GenerateNodeJoinTokenRequest,
+    ) -> ::core::result::Result<
+        GenerateNodeJoinTokenResponse,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self.service.relative_name("name", &request.name, &["kubernetes"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/clusters/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:generateNodeJoinToken"),
+            )
+            .with_body(body);
         self.service.call(call).await
     }
 }
