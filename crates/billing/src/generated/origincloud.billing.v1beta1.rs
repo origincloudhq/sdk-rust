@@ -2,6 +2,7 @@
 // source: origincloud/billing/v1beta1/legal_document.proto
 // source: origincloud/billing/v1beta1/billing_account.proto
 // source: origincloud/billing/v1beta1/cost.proto
+// source: origincloud/billing/v1beta1/credit.proto
 // source: origincloud/billing/v1beta1/legal_acceptance.proto
 // source: origincloud/billing/v1beta1/price_list.proto
 // source: origincloud/billing/v1beta1/spend_limit.proto
@@ -771,6 +772,132 @@ impl Granularity {
             _ => None,
         }
     }
+}
+/// A credit granted to a billing account. Every amount is in EUR, net of
+/// VAT, as a decimal string such as `250.00`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Credit {
+    /// The credit's resource name,
+    /// `organizations/{organization}/billingAccounts/{billing_account}/credits/{credit}`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The credit's name as statements show it, such as `Partner credit`.
+    #[prost(string, tag = "2")]
+    pub display_name: ::prost::alloc::string::String,
+    /// The amount granted.
+    #[prost(string, tag = "3")]
+    pub amount: ::prost::alloc::string::String,
+    /// What the closed months have used of `amount`. The current month's
+    /// usage is taken from the credit when the month closes, and is not
+    /// counted here until then.
+    #[prost(string, tag = "4")]
+    pub used_amount: ::prost::alloc::string::String,
+    /// `amount` less `used_amount`. Once the credit has expired or was
+    /// revoked, what is left pays nothing more.
+    #[prost(string, tag = "5")]
+    pub remaining_amount: ::prost::alloc::string::String,
+    /// When the credit starts to pay usage.
+    #[prost(message, optional, tag = "6")]
+    pub start_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When the credit stops paying usage. It pays the usage of every
+    /// calendar month its validity overlaps.
+    #[prost(message, optional, tag = "7")]
+    pub expire_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// Where the credit stands now.
+    #[prost(enumeration = "credit::State", tag = "8")]
+    pub state: i32,
+}
+/// Nested message and enum types in `Credit`.
+pub mod credit {
+    /// Where a credit stands.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Not used.
+        Unspecified = 0,
+        /// Not valid yet: it pays usage from `start_time` on.
+        Scheduled = 1,
+        /// Valid, with an amount left: it pays the usage of each month it is
+        /// valid in.
+        Active = 2,
+        /// Nothing left: the closed months have used all of it.
+        UsedUp = 3,
+        /// Its validity has ended. What was left of it lapsed.
+        Expired = 4,
+        /// Revoked: it pays no month after the one it was revoked in. What it
+        /// paid stays paid.
+        Revoked = 5,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Scheduled => "SCHEDULED",
+                Self::Active => "ACTIVE",
+                Self::UsedUp => "USED_UP",
+                Self::Expired => "EXPIRED",
+                Self::Revoked => "REVOKED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "SCHEDULED" => Some(Self::Scheduled),
+                "ACTIVE" => Some(Self::Active),
+                "USED_UP" => Some(Self::UsedUp),
+                "EXPIRED" => Some(Self::Expired),
+                "REVOKED" => Some(Self::Revoked),
+                _ => None,
+            }
+        }
+    }
+}
+/// The request for GetCredit.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetCreditRequest {
+    /// The credit to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListCredits.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListCreditsRequest {
+    /// The billing account,
+    /// `organizations/{organization}/billingAccounts/{billing_account}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most credits to return; the server clamps it, and 0 means its
+    /// default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListCredits.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListCreditsResponse {
+    /// The credits on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub credits: ::prost::alloc::vec::Vec<Credit>,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
 }
 /// A billing account's acceptance of one version of a legal document.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2428,6 +2555,342 @@ impl<'de> serde::Deserialize<'de> for CreateBillingAccountRequest {
             )
     }
 }
+impl serde::Serialize for Credit {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.display_name.is_empty() {
+            len += 1;
+        }
+        if !self.amount.is_empty() {
+            len += 1;
+        }
+        if !self.used_amount.is_empty() {
+            len += 1;
+        }
+        if !self.remaining_amount.is_empty() {
+            len += 1;
+        }
+        if self.start_time.is_some() {
+            len += 1;
+        }
+        if self.expire_time.is_some() {
+            len += 1;
+        }
+        if self.state != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.billing.v1beta1.Credit", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.display_name.is_empty() {
+            struct_ser.serialize_field("displayName", &self.display_name)?;
+        }
+        if !self.amount.is_empty() {
+            struct_ser.serialize_field("amount", &self.amount)?;
+        }
+        if !self.used_amount.is_empty() {
+            struct_ser.serialize_field("usedAmount", &self.used_amount)?;
+        }
+        if !self.remaining_amount.is_empty() {
+            struct_ser.serialize_field("remainingAmount", &self.remaining_amount)?;
+        }
+        if let Some(v) = self.start_time.as_ref() {
+            struct_ser.serialize_field("startTime", v)?;
+        }
+        if let Some(v) = self.expire_time.as_ref() {
+            struct_ser.serialize_field("expireTime", v)?;
+        }
+        if self.state != 0 {
+            let v = credit::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Credit {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "display_name",
+            "displayName",
+            "amount",
+            "used_amount",
+            "usedAmount",
+            "remaining_amount",
+            "remainingAmount",
+            "start_time",
+            "startTime",
+            "expire_time",
+            "expireTime",
+            "state",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            DisplayName,
+            Amount,
+            UsedAmount,
+            RemainingAmount,
+            StartTime,
+            ExpireTime,
+            State,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "displayName" | "display_name" => {
+                                Ok(GeneratedField::DisplayName)
+                            }
+                            "amount" => Ok(GeneratedField::Amount),
+                            "usedAmount" | "used_amount" => {
+                                Ok(GeneratedField::UsedAmount)
+                            }
+                            "remainingAmount" | "remaining_amount" => {
+                                Ok(GeneratedField::RemainingAmount)
+                            }
+                            "startTime" | "start_time" => Ok(GeneratedField::StartTime),
+                            "expireTime" | "expire_time" => {
+                                Ok(GeneratedField::ExpireTime)
+                            }
+                            "state" => Ok(GeneratedField::State),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Credit;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.billing.v1beta1.Credit")
+            }
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Credit, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut display_name__ = None;
+                let mut amount__ = None;
+                let mut used_amount__ = None;
+                let mut remaining_amount__ = None;
+                let mut start_time__ = None;
+                let mut expire_time__ = None;
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DisplayName => {
+                            if display_name__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("displayName"),
+                                );
+                            }
+                            display_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Amount => {
+                            if amount__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("amount"));
+                            }
+                            amount__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::UsedAmount => {
+                            if used_amount__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("usedAmount"));
+                            }
+                            used_amount__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RemainingAmount => {
+                            if remaining_amount__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("remainingAmount"),
+                                );
+                            }
+                            remaining_amount__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StartTime => {
+                            if start_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("startTime"));
+                            }
+                            start_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::ExpireTime => {
+                            if expire_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("expireTime"));
+                            }
+                            expire_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value::<credit::State>()? as i32);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(Credit {
+                    name: name__.unwrap_or_default(),
+                    display_name: display_name__.unwrap_or_default(),
+                    amount: amount__.unwrap_or_default(),
+                    used_amount: used_amount__.unwrap_or_default(),
+                    remaining_amount: remaining_amount__.unwrap_or_default(),
+                    start_time: start_time__,
+                    expire_time: expire_time__,
+                    state: state__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.billing.v1beta1.Credit",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for credit::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Scheduled => "SCHEDULED",
+            Self::Active => "ACTIVE",
+            Self::UsedUp => "USED_UP",
+            Self::Expired => "EXPIRED",
+            Self::Revoked => "REVOKED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for credit::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "SCHEDULED",
+            "ACTIVE",
+            "USED_UP",
+            "EXPIRED",
+            "REVOKED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = credit::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(credit::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(credit::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(credit::State::Unspecified),
+                    "SCHEDULED" => Ok(credit::State::Scheduled),
+                    "ACTIVE" => Ok(credit::State::Active),
+                    "USED_UP" => Ok(credit::State::UsedUp),
+                    "EXPIRED" => Ok(credit::State::Expired),
+                    "REVOKED" => Ok(credit::State::Revoked),
+                    _ => Ok(credit::State::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
 impl serde::Serialize for DeleteBillingAccountRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2891,6 +3354,114 @@ impl<'de> serde::Deserialize<'de> for GetBillingCountryRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.billing.v1beta1.GetBillingCountryRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetCreditRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.billing.v1beta1.GetCreditRequest", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetCreditRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetCreditRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.billing.v1beta1.GetCreditRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetCreditRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetCreditRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.billing.v1beta1.GetCreditRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -5506,6 +6077,284 @@ impl<'de> serde::Deserialize<'de> for ListBillingCountriesResponse {
         deserializer
             .deserialize_struct(
                 "origincloud.billing.v1beta1.ListBillingCountriesResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListCreditsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.billing.v1beta1.ListCreditsRequest", len)?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListCreditsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListCreditsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.billing.v1beta1.ListCreditsRequest")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListCreditsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListCreditsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.billing.v1beta1.ListCreditsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListCreditsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.credits.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.billing.v1beta1.ListCreditsResponse", len)?;
+        if !self.credits.is_empty() {
+            struct_ser.serialize_field("credits", &self.credits)?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListCreditsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["credits", "next_page_token", "nextPageToken"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Credits,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "credits" => Ok(GeneratedField::Credits),
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListCreditsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.billing.v1beta1.ListCreditsResponse")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListCreditsResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut credits__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Credits => {
+                            if credits__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("credits"));
+                            }
+                            credits__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListCreditsResponse {
+                    credits: credits__.unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.billing.v1beta1.ListCreditsResponse",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -10870,6 +11719,105 @@ impl CostClient {
                 request.page_token = token;
             },
         )
+    }
+}
+/// Calls `CreditService`.
+///
+/// Credits: amounts Origin Cloud grants a billing account, which pay its
+/// usage before it is invoiced. Read-only: credits are granted and revoked
+/// by Origin Cloud.
+///
+/// At the close of each calendar month, the month's usage, net of VAT, is
+/// paid from the account's credits that are valid in the month, the one
+/// that expires first used first; what the credits don't cover is invoiced
+/// as usual. What a credit doesn't pay carries over to the next month until
+/// it expires, and then lapses. VAT is charged on what is left after the
+/// credits. The cost reports show cost before credits.
+#[derive(Clone, Debug)]
+pub struct CreditClient {
+    service: ::origincloud_core::Service,
+}
+impl CreditClient {
+    /// Returns a client of `CreditService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("billing", false),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Lists a billing account's credits, revoked and expired ones included,
+    /// oldest first, each with what the closed months have used of it. Needs
+    /// `admin.credit.list` on the organization.
+    pub async fn list_credits(
+        &self,
+        mut request: ListCreditsRequest,
+    ) -> ::core::result::Result<ListCreditsResponse, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("parent", &request.parent, &["billing"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "organizations/*/billingAccounts/*",
+        )?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/credits"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_credits`](Self::list_credits) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_credits(
+        &self,
+        request: ListCreditsRequest,
+    ) -> ::origincloud_core::Pages<Credit> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListCreditsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_credits(request).await?;
+                    Ok((page.credits, page.next_page_token))
+                }
+            },
+            |request: &mut ListCreditsRequest, token: ::std::string::String| {
+                request.page_token = token;
+            },
+        )
+    }
+    /// Returns one of a billing account's credits. Needs `admin.credit.get` on
+    /// the organization.
+    pub async fn get_credit(
+        &self,
+        mut request: GetCreditRequest,
+    ) -> ::core::result::Result<Credit, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["billing"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "organizations/*/billingAccounts/*/credits/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
     }
 }
 /// Calls `LegalAcceptanceService`.
