@@ -405,6 +405,9 @@ pub struct Image {
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
+    /// Why the image is `image::State::Failed`; empty otherwise.
+    #[prost(string, tag = "12")]
+    pub state_reason: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Image`.
 pub mod image {
@@ -511,6 +514,16 @@ pub mod image {
         /// refused with `FAILED_PRECONDITION`. Instances already launched from it
         /// run, stop and start as before. A public image only.
         Obsolete = 3,
+        /// Created, while storage checks its snapshots once more. A launch from
+        /// it is refused with `FAILED_PRECONDITION` until it is `image::State::Available`,
+        /// usually within seconds. Its snapshots can't be unprotected already.
+        Pending = 4,
+        /// A snapshot it is created from can't be cloned from, for example
+        /// because it was unprotected before the image was created;
+        /// `state_reason` says which and why. A launch from it is refused with
+        /// `FAILED_PRECONDITION`. Delete it, which frees its snapshots, and
+        /// create it again once they can be cloned from.
+        Failed = 5,
     }
     impl State {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -523,6 +536,8 @@ pub mod image {
                 Self::Available => "AVAILABLE",
                 Self::Deprecated => "DEPRECATED",
                 Self::Obsolete => "OBSOLETE",
+                Self::Pending => "PENDING",
+                Self::Failed => "FAILED",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -532,6 +547,8 @@ pub mod image {
                 "AVAILABLE" => Some(Self::Available),
                 "DEPRECATED" => Some(Self::Deprecated),
                 "OBSOLETE" => Some(Self::Obsolete),
+                "PENDING" => Some(Self::Pending),
+                "FAILED" => Some(Self::Failed),
                 _ => None,
             }
         }
@@ -6344,6 +6361,9 @@ impl serde::Serialize for Image {
         if !self.tags.is_empty() {
             len += 1;
         }
+        if !self.state_reason.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Image", len)?;
         if !self.name.is_empty() {
@@ -6388,6 +6408,9 @@ impl serde::Serialize for Image {
         if !self.tags.is_empty() {
             struct_ser.serialize_field("tags", &self.tags)?;
         }
+        if !self.state_reason.is_empty() {
+            struct_ser.serialize_field("stateReason", &self.state_reason)?;
+        }
         struct_ser.end()
     }
 }
@@ -6411,6 +6434,8 @@ impl<'de> serde::Deserialize<'de> for Image {
             "state",
             "creator",
             "tags",
+            "state_reason",
+            "stateReason",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -6424,6 +6449,7 @@ impl<'de> serde::Deserialize<'de> for Image {
             State,
             Creator,
             Tags,
+            StateReason,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -6467,6 +6493,9 @@ impl<'de> serde::Deserialize<'de> for Image {
                             "state" => Ok(GeneratedField::State),
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
+                            "stateReason" | "state_reason" => {
+                                Ok(GeneratedField::StateReason)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -6497,6 +6526,7 @@ impl<'de> serde::Deserialize<'de> for Image {
                 let mut state__ = None;
                 let mut creator__ = None;
                 let mut tags__ = None;
+                let mut state_reason__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -6573,6 +6603,14 @@ impl<'de> serde::Deserialize<'de> for Image {
                                 map_.next_value::<std::collections::BTreeMap<_, _>>()?,
                             );
                         }
+                        GeneratedField::StateReason => {
+                            if state_reason__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("stateReason"),
+                                );
+                            }
+                            state_reason__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -6589,6 +6627,7 @@ impl<'de> serde::Deserialize<'de> for Image {
                     state: state__.unwrap_or_default(),
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
+                    state_reason: state_reason__.unwrap_or_default(),
                 })
             }
         }
@@ -6767,6 +6806,8 @@ impl serde::Serialize for image::State {
             Self::Available => "AVAILABLE",
             Self::Deprecated => "DEPRECATED",
             Self::Obsolete => "OBSOLETE",
+            Self::Pending => "PENDING",
+            Self::Failed => "FAILED",
         };
         serializer.serialize_str(variant)
     }
@@ -6782,6 +6823,8 @@ impl<'de> serde::Deserialize<'de> for image::State {
             "AVAILABLE",
             "DEPRECATED",
             "OBSOLETE",
+            "PENDING",
+            "FAILED",
         ];
         struct GeneratedVisitor;
         impl serde::de::Visitor<'_> for GeneratedVisitor {
@@ -6833,6 +6876,8 @@ impl<'de> serde::Deserialize<'de> for image::State {
                     "AVAILABLE" => Ok(image::State::Available),
                     "DEPRECATED" => Ok(image::State::Deprecated),
                     "OBSOLETE" => Ok(image::State::Obsolete),
+                    "PENDING" => Ok(image::State::Pending),
+                    "FAILED" => Ok(image::State::Failed),
                     _ => Ok(image::State::default()),
                 }
             }
@@ -16756,7 +16801,11 @@ impl ImageClient {
         )
     }
     /// Creates an image from the project's protected snapshots in the zone.
-    /// The snapshots can't be unprotected while the image exists.
+    /// The snapshots can't be unprotected while the image exists. An image
+    /// with a disk created from a snapshot is returned `image::State::Pending`, while
+    /// storage checks its snapshots once more, and becomes `image::State::Available`, or
+    /// `image::State::Failed` with the reason in `state_reason`; read it with `GetImage`.
+    /// One without is `image::State::Available` at once.
     pub async fn create_image(
         &self,
         mut request: CreateImageRequest,
