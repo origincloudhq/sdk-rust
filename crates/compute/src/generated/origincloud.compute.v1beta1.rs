@@ -1267,6 +1267,19 @@ pub struct LaunchTemplateData {
     /// for the instance type. Empty for an instance in none.
     #[prost(string, tag = "13")]
     pub placement_group: ::prost::alloc::string::String,
+    /// The configuration the image family's schema asks for, as a JSON object:
+    /// what an instance launched from one of the family's images is told,
+    /// such as the container a container OS image runs. Checked against the
+    /// schema version of the image the launch resolves to (a pinned image's
+    /// own, else the family's current image's), and refused with
+    /// `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit.
+    /// Refused for a family without a schema. A block that holds a secret
+    /// version or a storage object needs `service_account`, which the instance
+    /// reads it with. It holds references to secrets, never their values, and
+    /// is returned on every read. At most 16 KiB serialized. With a launch
+    /// template, a launch's own block replaces the version's whole.
+    #[prost(message, optional, tag = "14")]
+    pub image_config: ::core::option::Option<::origincloud_core::protobuf::Struct>,
 }
 /// A disk on the machine an instance runs on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1515,6 +1528,17 @@ pub struct Instance {
     /// never placed anyway. Fixed at launch.
     #[prost(string, tag = "22")]
     pub placement_group: ::prost::alloc::string::String,
+    /// The configuration the image family's schema asks for, as a JSON object,
+    /// as `LaunchTemplateData.image_config` describes it: checked at launch
+    /// against `image_config_schema_version` of the family's schema and
+    /// stored as given. Fixed at launch: a different block is a new instance.
+    #[prost(message, optional, tag = "23")]
+    pub image_config: ::core::option::Option<::origincloud_core::protobuf::Struct>,
+    /// The version of the image family's configuration schema `image_config`
+    /// was checked against: the one the instance's image implements. 0 for an
+    /// instance launched without a block.
+    #[prost(int32, tag = "24")]
+    pub image_config_schema_version: i32,
 }
 /// Nested message and enum types in `Instance`.
 pub mod instance {
@@ -8447,6 +8471,12 @@ impl serde::Serialize for Instance {
         if !self.placement_group.is_empty() {
             len += 1;
         }
+        if self.image_config.is_some() {
+            len += 1;
+        }
+        if self.image_config_schema_version != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Instance", len)?;
         if !self.name.is_empty() {
@@ -8520,6 +8550,16 @@ impl serde::Serialize for Instance {
         if !self.placement_group.is_empty() {
             struct_ser.serialize_field("placementGroup", &self.placement_group)?;
         }
+        if let Some(v) = self.image_config.as_ref() {
+            struct_ser.serialize_field("imageConfig", v)?;
+        }
+        if self.image_config_schema_version != 0 {
+            struct_ser
+                .serialize_field(
+                    "imageConfigSchemaVersion",
+                    &self.image_config_schema_version,
+                )?;
+        }
         struct_ser.end()
     }
 }
@@ -8565,6 +8605,10 @@ impl<'de> serde::Deserialize<'de> for Instance {
             "etag",
             "placement_group",
             "placementGroup",
+            "image_config",
+            "imageConfig",
+            "image_config_schema_version",
+            "imageConfigSchemaVersion",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -8589,6 +8633,8 @@ impl<'de> serde::Deserialize<'de> for Instance {
             ShutdownBehavior,
             Etag,
             PlacementGroup,
+            ImageConfig,
+            ImageConfigSchemaVersion,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -8661,6 +8707,13 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             "placementGroup" | "placement_group" => {
                                 Ok(GeneratedField::PlacementGroup)
                             }
+                            "imageConfig" | "image_config" => {
+                                Ok(GeneratedField::ImageConfig)
+                            }
+                            "imageConfigSchemaVersion"
+                            | "image_config_schema_version" => {
+                                Ok(GeneratedField::ImageConfigSchemaVersion)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -8702,6 +8755,8 @@ impl<'de> serde::Deserialize<'de> for Instance {
                 let mut shutdown_behavior__ = None;
                 let mut etag__ = None;
                 let mut placement_group__ = None;
+                let mut image_config__ = None;
+                let mut image_config_schema_version__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -8852,6 +8907,28 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             }
                             placement_group__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ImageConfig => {
+                            if image_config__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("imageConfig"),
+                                );
+                            }
+                            image_config__ = map_.next_value()?;
+                        }
+                        GeneratedField::ImageConfigSchemaVersion => {
+                            if image_config_schema_version__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "imageConfigSchemaVersion",
+                                    ),
+                                );
+                            }
+                            image_config_schema_version__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -8879,6 +8956,9 @@ impl<'de> serde::Deserialize<'de> for Instance {
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
                     etag: etag__.unwrap_or_default(),
                     placement_group: placement_group__.unwrap_or_default(),
+                    image_config: image_config__,
+                    image_config_schema_version: image_config_schema_version__
+                        .unwrap_or_default(),
                 })
             }
         }
@@ -11721,6 +11801,9 @@ impl serde::Serialize for LaunchTemplateData {
         if !self.placement_group.is_empty() {
             len += 1;
         }
+        if self.image_config.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.LaunchTemplateData", len)?;
         if !self.instance_type.is_empty() {
@@ -11772,6 +11855,9 @@ impl serde::Serialize for LaunchTemplateData {
         if !self.placement_group.is_empty() {
             struct_ser.serialize_field("placementGroup", &self.placement_group)?;
         }
+        if let Some(v) = self.image_config.as_ref() {
+            struct_ser.serialize_field("imageConfig", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -11806,6 +11892,8 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             "userData",
             "placement_group",
             "placementGroup",
+            "image_config",
+            "imageConfig",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -11822,6 +11910,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             ShutdownBehavior,
             UserData,
             PlacementGroup,
+            ImageConfig,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -11878,6 +11967,9 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                             "placementGroup" | "placement_group" => {
                                 Ok(GeneratedField::PlacementGroup)
                             }
+                            "imageConfig" | "image_config" => {
+                                Ok(GeneratedField::ImageConfig)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -11915,6 +12007,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                 let mut shutdown_behavior__ = None;
                 let mut user_data__ = None;
                 let mut placement_group__ = None;
+                let mut image_config__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::InstanceType => {
@@ -12015,6 +12108,14 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                             }
                             placement_group__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ImageConfig => {
+                            if image_config__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("imageConfig"),
+                                );
+                            }
+                            image_config__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -12034,6 +12135,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                     shutdown_behavior: shutdown_behavior__.unwrap_or_default(),
                     user_data: user_data__.unwrap_or_default(),
                     placement_group: placement_group__.unwrap_or_default(),
+                    image_config: image_config__,
                 })
             }
         }
