@@ -252,6 +252,76 @@ pub mod bucket {
         }
     }
 }
+/// A bucket's versioning: whether overwriting or deleting an object keeps
+/// its earlier version. It is held by the bucket's storage, and S3's
+/// `GetBucketVersioning` and `PutBucketVersioning` read and set the same
+/// state.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BucketVersioning {
+    /// The versioning's resource name,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The bucket's versioning status.
+    #[prost(enumeration = "bucket_versioning::Status", tag = "2")]
+    pub status: i32,
+}
+/// Nested message and enum types in `BucketVersioning`.
+pub mod bucket_versioning {
+    /// A bucket's versioning status, as S3 names it.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Status {
+        /// Not set.
+        Unspecified = 0,
+        /// Versioning was never enabled: an overwrite or a delete replaces or
+        /// removes the object, and keeps nothing. S3 reports no `Status`. Every
+        /// bucket starts here, and can't return here once it left.
+        Unversioned = 1,
+        /// Every overwrite and delete keeps the object's earlier version, which
+        /// stays readable by its `versionId` and is stored and billed until it
+        /// is deleted, by hand or by a lifecycle rule. S3's `Enabled`.
+        Enabled = 2,
+        /// New overwrites and deletes keep no earlier version, as an
+        /// unversioned bucket's, while the versions kept before stay. S3's
+        /// `Suspended`.
+        Suspended = 3,
+    }
+    impl Status {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATUS_UNSPECIFIED",
+                Self::Unversioned => "UNVERSIONED",
+                Self::Enabled => "ENABLED",
+                Self::Suspended => "SUSPENDED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+                "UNVERSIONED" => Some(Self::Unversioned),
+                "ENABLED" => Some(Self::Enabled),
+                "SUSPENDED" => Some(Self::Suspended),
+                _ => None,
+            }
+        }
+    }
+}
 /// The request for GetBucket.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetBucketRequest {
@@ -386,6 +456,31 @@ pub struct SetBucketWebsiteRequest {
     pub website: ::core::option::Option<bucket::Website>,
     /// A UUID; a repeat with the same id within a day returns the bucket as
     /// the first request left it instead of setting the website again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for GetBucketVersioning.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBucketVersioningRequest {
+    /// The versioning to return,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for SetBucketVersioning.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetBucketVersioningRequest {
+    /// The versioning to set,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// `bucket_versioning::Status::Enabled` to keep every object's earlier versions, `bucket_versioning::Status::Suspended` to stop
+    /// keeping new ones. `bucket_versioning::Status::Unversioned` and `bucket_versioning::Status::Unspecified` are refused
+    /// with `BAD_REQUEST`.
+    #[prost(enumeration = "bucket_versioning::Status", tag = "2")]
+    pub status: i32,
+    /// A UUID; a repeat with the same id within a day returns the versioning
+    /// as the first request left it instead of setting it again.
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
@@ -1191,6 +1286,231 @@ impl<'de> serde::Deserialize<'de> for bucket::Website {
             )
     }
 }
+impl serde::Serialize for BucketVersioning {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.status != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.BucketVersioning",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.status != 0 {
+            let v = bucket_versioning::Status::try_from(self.status)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.status),
+                ))?;
+            struct_ser.serialize_field("status", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BucketVersioning {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "status"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Status,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BucketVersioning;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.BucketVersioning",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<BucketVersioning, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = Some(
+                                map_.next_value::<bucket_versioning::Status>()? as i32,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(BucketVersioning {
+                    name: name__.unwrap_or_default(),
+                    status: status__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.BucketVersioning",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for bucket_versioning::Status {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATUS_UNSPECIFIED",
+            Self::Unversioned => "UNVERSIONED",
+            Self::Enabled => "ENABLED",
+            Self::Suspended => "SUSPENDED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for bucket_versioning::Status {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATUS_UNSPECIFIED",
+            "UNVERSIONED",
+            "ENABLED",
+            "SUSPENDED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = bucket_versioning::Status;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket_versioning::Status::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket_versioning::Status::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATUS_UNSPECIFIED" => Ok(bucket_versioning::Status::Unspecified),
+                    "UNVERSIONED" => Ok(bucket_versioning::Status::Unversioned),
+                    "ENABLED" => Ok(bucket_versioning::Status::Enabled),
+                    "SUSPENDED" => Ok(bucket_versioning::Status::Suspended),
+                    _ => Ok(bucket_versioning::Status::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
 impl serde::Serialize for CreateBucketRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -1596,6 +1916,119 @@ impl<'de> serde::Deserialize<'de> for GetBucketRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.objectstorage.v1beta1.GetBucketRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetBucketVersioningRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.GetBucketVersioningRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetBucketVersioningRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetBucketVersioningRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.GetBucketVersioningRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetBucketVersioningRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetBucketVersioningRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.GetBucketVersioningRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -2211,6 +2644,157 @@ impl<'de> serde::Deserialize<'de> for SetBucketPublicAccessRequest {
             )
     }
 }
+impl serde::Serialize for SetBucketVersioningRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.status != 0 {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketVersioningRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.status != 0 {
+            let v = bucket_versioning::Status::try_from(self.status)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.status),
+                ))?;
+            struct_ser.serialize_field("status", &v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBucketVersioningRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "status", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Status,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "status" => Ok(GeneratedField::Status),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBucketVersioningRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.SetBucketVersioningRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<SetBucketVersioningRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut status__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = Some(
+                                map_.next_value::<bucket_versioning::Status>()? as i32,
+                            );
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(SetBucketVersioningRequest {
+                    name: name__.unwrap_or_default(),
+                    status: status__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketVersioningRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for SetBucketWebsiteRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2359,8 +2943,9 @@ impl<'de> serde::Deserialize<'de> for SetBucketWebsiteRequest {
 /// Calls `ObjectStorageService`.
 ///
 /// Buckets: creating, reading, listing and deleting them, switching
-/// whether they accept HMAC keys and whether their objects are public, and
-/// configuring their static website.
+/// whether they accept HMAC keys and whether their objects are public,
+/// configuring their static website, and reading and setting their
+/// versioning.
 #[derive(Clone, Debug)]
 pub struct ObjectStorageClient {
     service: ::origincloud_core::Service,
@@ -2623,6 +3208,72 @@ impl ObjectStorageClient {
         let call = ::origincloud_core::Request::new(
                 ::origincloud_core::Method::POST,
                 format!("/v1beta1/{p0}:setWebsite"),
+            )
+            .with_body(body)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns a bucket's versioning, read from the bucket's storage at the
+    /// time of the call: the same state S3's `GetBucketVersioning`
+    /// (`GET /{bucket}?versioning`) reports, whichever of the two set it.
+    /// Needs `objectstorage.bucket.get_versioning` on the bucket, the
+    /// permission S3's `GetBucketVersioning` needs. A bucket that doesn't
+    /// exist, or was deleted, is refused with `NOT_FOUND`. If the bucket's
+    /// storage can't be asked now, the call is refused with `UNAVAILABLE`, to
+    /// be retried.
+    pub async fn get_bucket_versioning(
+        &self,
+        mut request: GetBucketVersioningRequest,
+    ) -> ::core::result::Result<BucketVersioning, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*/versioning",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Turns a bucket's versioning on (`bucket_versioning::Status::Enabled`) or pauses it (`bucket_versioning::Status::Suspended`),
+    /// and returns the versioning as it stands after, as S3's
+    /// `PutBucketVersioning` (`PUT /{bucket}?versioning`) does: the two set
+    /// the same state, and either reads what the other set. Setting the state
+    /// the bucket has already succeeds and changes nothing. A bucket can't go
+    /// back to `bucket_versioning::Status::Unversioned` once versioning was enabled: `bucket_versioning::Status::Unversioned` and
+    /// `bucket_versioning::Status::Unspecified` are refused with `BAD_REQUEST`.
+    ///
+    /// A bucket that doesn't exist, or was deleted, is refused with
+    /// `NOT_FOUND`. A bucket the platform blocked for abuse (`blocked`) is
+    /// refused with `FAILED_PRECONDITION`. A bucket whose storage is still
+    /// being set up (`bucket::State::Creating`), or whose storage can't be asked now, is
+    /// refused with `UNAVAILABLE`, to be retried. Needs
+    /// `objectstorage.bucket.set_versioning` on the bucket, the permission
+    /// S3's `PutBucketVersioning` needs.
+    pub async fn set_bucket_versioning(
+        &self,
+        mut request: SetBucketVersioningRequest,
+    ) -> ::core::result::Result<BucketVersioning, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*/versioning",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:set"),
             )
             .with_body(body)
             .idempotent();
