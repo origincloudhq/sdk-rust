@@ -48,7 +48,7 @@ pub struct InstanceType {
 }
 /// A stable name for the current public image of an operating system
 /// release.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ImageFamily {
     /// The family's resource name, `imageFamilies/ubuntu-24-04-minimal`.
     /// Never renamed, and never reused for another release.
@@ -84,6 +84,377 @@ pub struct ImageFamily {
     /// still launches by name.
     #[prost(bool, tag = "9")]
     pub listed: bool,
+    /// The family's published configuration schema versions, oldest first:
+    /// what the `image_config` block of an instance launched from the family's
+    /// images may hold, and its launch rules. Each version accepts every block
+    /// the one before it accepted; a published version never changes. Empty
+    /// for a family without a schema. Returned by `GetImageFamily`, and left
+    /// out by `ListImageFamilies`.
+    #[prost(message, repeated, tag = "10")]
+    pub config_schemas: ::prost::alloc::vec::Vec<ConfigSchema>,
+}
+/// One version of an image family's configuration schema: the fields of the
+/// `image_config` block, and what a launch from an image of the version does
+/// with the block and the launch's other fields.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConfigSchema {
+    /// The version: 1 for the family's first, then each one the version before
+    /// it plus one.
+    #[prost(int32, tag = "1")]
+    pub version: i32,
+    /// The block's top-level fields. The block itself is a JSON object, and a
+    /// key no field names is refused.
+    #[prost(message, repeated, tag = "2")]
+    pub fields: ::prost::alloc::vec::Vec<ConfigField>,
+    /// What a launch from an image of the version does with the block and the
+    /// launch's other fields.
+    #[prost(message, optional, tag = "3")]
+    pub launch_rules: ::core::option::Option<LaunchRules>,
+    /// The version's JSON Schema (draft 2020-12), derived from it, for editors
+    /// and code generators. It checks less than the platform does: not that
+    /// the elements of a list differ in their `unique_by` field, not the
+    /// block's size, and not whether a referenced resource exists and may be
+    /// read.
+    #[prost(message, optional, tag = "4")]
+    pub json_schema: ::core::option::Option<::origincloud_core::protobuf::Struct>,
+}
+/// A named field of the block, or of an object in it.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConfigField {
+    /// The field's key in its object: lowerCamelCase, unique among its
+    /// siblings.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// What the field is for, for people.
+    #[prost(string, tag = "2")]
+    pub description: ::prost::alloc::string::String,
+    /// Whether the field must be present.
+    #[prost(bool, tag = "3")]
+    pub required: bool,
+    /// The value the image uses when the field is absent; unset when it has
+    /// none. The platform never fills it into the block.
+    #[prost(message, optional, tag = "4")]
+    pub default_value: ::core::option::Option<::origincloud_core::protobuf::Value>,
+    /// What the field's value is.
+    #[prost(message, optional, tag = "5")]
+    pub r#type: ::core::option::Option<ConfigType>,
+}
+/// A field's type, with that type's constraints.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConfigType {
+    /// The type: one of these.
+    #[prost(oneof = "config_type::Kind", tags = "1, 2, 3, 4, 5, 6, 7, 8")]
+    pub kind: ::core::option::Option<config_type::Kind>,
+}
+/// Nested message and enum types in `ConfigType`.
+pub mod config_type {
+    /// The type: one of these.
+    #[derive(Clone, PartialEq, ::prost::Oneof)]
+    pub enum Kind {
+        /// A JSON string.
+        #[prost(message, tag = "1")]
+        StringType(super::StringType),
+        /// A JSON number with no fraction, from -(2^53 - 1) to 2^53 - 1.
+        #[prost(message, tag = "2")]
+        IntegerType(super::IntegerType),
+        /// `true` or `false`.
+        #[prost(message, tag = "3")]
+        BooleanType(super::BooleanType),
+        /// A JSON array.
+        #[prost(message, tag = "4")]
+        ListType(::prost::alloc::boxed::Box<super::ListType>),
+        /// A JSON object whose keys are free.
+        #[prost(message, tag = "5")]
+        MapType(::prost::alloc::boxed::Box<super::MapType>),
+        /// A JSON object with the keys its fields name.
+        #[prost(message, tag = "6")]
+        ObjectType(super::ObjectType),
+        /// The full name of another resource, or for a storage object a bucket's
+        /// full name and a key.
+        #[prost(message, tag = "7")]
+        ReferenceType(super::ReferenceType),
+        /// A JSON string, or `{"secret": "<a secret version's full name>"}` for
+        /// a value kept in Secret Manager. The constraints apply to the string.
+        #[prost(message, tag = "8")]
+        SecretOrStringType(super::StringType),
+    }
+}
+/// A string's constraints. Each one that is set applies.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StringType {
+    /// The most characters the string may have; unset when there is no limit.
+    #[prost(int32, optional, tag = "1")]
+    pub max_length: ::core::option::Option<i32>,
+    /// The format the string must have.
+    #[prost(enumeration = "string_type::Format", tag = "2")]
+    pub format: i32,
+    /// With `string_type::Format::AbsolutePath` only: paths refused, each with every path under it.
+    /// `/` refuses only the root itself.
+    #[prost(string, repeated, tag = "3")]
+    pub refused_prefixes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The values the string may have; empty when it may have any.
+    #[prost(string, repeated, tag = "4")]
+    pub enum_values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// Nested message and enum types in `StringType`.
+pub mod string_type {
+    /// A format a string can be required to have.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Format {
+        /// No format.
+        Unspecified = 0,
+        /// An environment variable's name: a letter or `_`, then letters, digits
+        /// and `_`.
+        EnvName = 1,
+        /// An absolute path: `/` and segments, none of them empty, `.` or `..`,
+        /// with no trailing `/`.
+        AbsolutePath = 2,
+        /// A file's name: one path segment, not `.` or `..`, with no `/`.
+        FileName = 3,
+        /// A container image's reference,
+        /// `\[registry/\]repository[:tag][@sha256:digest]`.
+        OciReference = 4,
+        /// A user and an optional group, as decimal numbers: `uid\[:gid\]`.
+        UidGid = 5,
+        /// A number and a unit, `ms`, `s`, `m` or `h`, such as `30s`.
+        Duration = 6,
+    }
+    impl Format {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "FORMAT_UNSPECIFIED",
+                Self::EnvName => "ENV_NAME",
+                Self::AbsolutePath => "ABSOLUTE_PATH",
+                Self::FileName => "FILE_NAME",
+                Self::OciReference => "OCI_REFERENCE",
+                Self::UidGid => "UID_GID",
+                Self::Duration => "DURATION",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "FORMAT_UNSPECIFIED" => Some(Self::Unspecified),
+                "ENV_NAME" => Some(Self::EnvName),
+                "ABSOLUTE_PATH" => Some(Self::AbsolutePath),
+                "FILE_NAME" => Some(Self::FileName),
+                "OCI_REFERENCE" => Some(Self::OciReference),
+                "UID_GID" => Some(Self::UidGid),
+                "DURATION" => Some(Self::Duration),
+                _ => None,
+            }
+        }
+    }
+}
+/// An integer's bounds, both inclusive.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct IntegerType {
+    /// The least value; unset when there is none but the type's.
+    #[prost(int64, optional, tag = "1")]
+    pub minimum: ::core::option::Option<i64>,
+    /// The greatest value; unset when there is none but the type's.
+    #[prost(int64, optional, tag = "2")]
+    pub maximum: ::core::option::Option<i64>,
+}
+/// A boolean, which has no constraints.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BooleanType {}
+/// A list's element type and constraints.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListType {
+    /// The type of each element.
+    #[prost(message, optional, boxed, tag = "1")]
+    pub element: ::core::option::Option<::prost::alloc::boxed::Box<ConfigType>>,
+    /// The most elements the list may have; unset when there is no limit.
+    #[prost(int32, optional, tag = "2")]
+    pub max_items: ::core::option::Option<i32>,
+    /// The name of a field of the element objects whose values must differ
+    /// between elements, such as `mountPath`; empty when there is none.
+    #[prost(string, tag = "3")]
+    pub unique_field: ::prost::alloc::string::String,
+}
+/// A map's key format, value type and size.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MapType {
+    /// The format every key must have; `string_type::Format::Unspecified` for any key.
+    #[prost(enumeration = "string_type::Format", tag = "1")]
+    pub key_format: i32,
+    /// The type of each value.
+    #[prost(message, optional, boxed, tag = "2")]
+    pub value: ::core::option::Option<::prost::alloc::boxed::Box<ConfigType>>,
+    /// The most entries the map may have; unset when there is no limit.
+    #[prost(int32, optional, tag = "3")]
+    pub max_entries: ::core::option::Option<i32>,
+}
+/// An object's fields, and the groups of them of which exactly one is
+/// present.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ObjectType {
+    /// The object's fields. A key no field names is refused.
+    #[prost(message, repeated, tag = "1")]
+    pub fields: ::prost::alloc::vec::Vec<ConfigField>,
+    /// The object's groups of fields of which exactly one is present.
+    #[prost(message, repeated, tag = "2")]
+    pub exclusive_groups: ::prost::alloc::vec::Vec<object_type::ExclusiveGroup>,
+}
+/// Nested message and enum types in `ObjectType`.
+pub mod object_type {
+    /// Optional fields of the object of which exactly one is present.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct ExclusiveGroup {
+        /// The group's name: lowerCamelCase, unique in the object.
+        #[prost(string, tag = "1")]
+        pub name: ::prost::alloc::string::String,
+        /// The names of the group's fields.
+        #[prost(string, repeated, tag = "2")]
+        pub fields: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    }
+}
+/// A reference to another resource. Its syntax is checked when the block is
+/// given, and at launch also that the resource may be used.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReferenceType {
+    /// What the reference names.
+    #[prost(enumeration = "reference_type::Kind", tag = "1")]
+    pub kind: i32,
+}
+/// Nested message and enum types in `ReferenceType`.
+pub mod reference_type {
+    /// What a reference names.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Kind {
+        /// Not set.
+        Unspecified = 0,
+        /// A Secret Manager secret version's full name; `versions/latest` is
+        /// allowed.
+        SecretVersion = 1,
+        /// A volume's full name, in the instance's project and zone.
+        Volume = 2,
+        /// A storage object: `{"bucket": "<a bucket's full name>", "key":
+        /// "<the object's key>"}`.
+        StorageObject = 3,
+    }
+    impl Kind {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "KIND_UNSPECIFIED",
+                Self::SecretVersion => "SECRET_VERSION",
+                Self::Volume => "VOLUME",
+                Self::StorageObject => "STORAGE_OBJECT",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "KIND_UNSPECIFIED" => Some(Self::Unspecified),
+                "SECRET_VERSION" => Some(Self::SecretVersion),
+                "VOLUME" => Some(Self::Volume),
+                "STORAGE_OBJECT" => Some(Self::StorageObject),
+                _ => None,
+            }
+        }
+    }
+}
+/// For the `image_config` block and each of the launch's other fields that
+/// depend on the image: whether a launch from an image of the version
+/// refuses, allows or requires it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct LaunchRules {
+    /// The `image_config` block.
+    #[prost(enumeration = "launch_rules::Rule", tag = "1")]
+    pub image_config: i32,
+    /// The key pair.
+    #[prost(enumeration = "launch_rules::Rule", tag = "2")]
+    pub key_pair: i32,
+    /// The login user.
+    #[prost(enumeration = "launch_rules::Rule", tag = "3")]
+    pub login_user: i32,
+    /// The user data.
+    #[prost(enumeration = "launch_rules::Rule", tag = "4")]
+    pub user_data: i32,
+    /// The service account.
+    #[prost(enumeration = "launch_rules::Rule", tag = "5")]
+    pub service_account: i32,
+}
+/// Nested message and enum types in `LaunchRules`.
+pub mod launch_rules {
+    /// What a launch does with a field.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Rule {
+        /// Not stated: the field is allowed.
+        Unspecified = 0,
+        /// The field may be given.
+        Allowed = 1,
+        /// A launch giving the field is refused.
+        Refused = 2,
+        /// A launch without the field is refused.
+        Required = 3,
+    }
+    impl Rule {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "RULE_UNSPECIFIED",
+                Self::Allowed => "ALLOWED",
+                Self::Refused => "REFUSED",
+                Self::Required => "REQUIRED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "RULE_UNSPECIFIED" => Some(Self::Unspecified),
+                "ALLOWED" => Some(Self::Allowed),
+                "REFUSED" => Some(Self::Refused),
+                "REQUIRED" => Some(Self::Required),
+                _ => None,
+            }
+        }
+    }
 }
 /// The request for GetInstanceType.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -118,7 +489,7 @@ pub struct ListImageFamiliesRequest {}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListImageFamiliesResponse {
     /// Every image family, those not listed included, in the order the
-    /// platform offers them.
+    /// platform offers them, each without its `config_schemas`.
     #[prost(message, repeated, tag = "1")]
     pub image_families: ::prost::alloc::vec::Vec<ImageFamily>,
 }
@@ -2177,6 +2548,90 @@ pub struct DeleteVolumeAttachmentRequest {
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
 }
+impl serde::Serialize for BooleanType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let len = 0;
+        let struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.BooleanType", len)?;
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BooleanType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        Ok(GeneratedField::__SkipField__)
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BooleanType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.BooleanType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<BooleanType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                while map_.next_key::<GeneratedField>()?.is_some() {
+                    let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                }
+                Ok(BooleanType {})
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.BooleanType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for BootVolume {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2325,6 +2780,601 @@ impl<'de> serde::Deserialize<'de> for BootVolume {
         deserializer
             .deserialize_struct(
                 "origincloud.compute.v1beta1.BootVolume",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ConfigField {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.description.is_empty() {
+            len += 1;
+        }
+        if self.required {
+            len += 1;
+        }
+        if self.default_value.is_some() {
+            len += 1;
+        }
+        if self.r#type.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ConfigField", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.description.is_empty() {
+            struct_ser.serialize_field("description", &self.description)?;
+        }
+        if self.required {
+            struct_ser.serialize_field("required", &self.required)?;
+        }
+        if let Some(v) = self.default_value.as_ref() {
+            struct_ser.serialize_field("defaultValue", v)?;
+        }
+        if let Some(v) = self.r#type.as_ref() {
+            struct_ser.serialize_field("type", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ConfigField {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "description",
+            "required",
+            "default_value",
+            "defaultValue",
+            "type",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Description,
+            Required,
+            DefaultValue,
+            Type,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "description" => Ok(GeneratedField::Description),
+                            "required" => Ok(GeneratedField::Required),
+                            "defaultValue" | "default_value" => {
+                                Ok(GeneratedField::DefaultValue)
+                            }
+                            "type" => Ok(GeneratedField::Type),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ConfigField;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ConfigField")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ConfigField, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut description__ = None;
+                let mut required__ = None;
+                let mut default_value__ = None;
+                let mut r#type__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Description => {
+                            if description__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("description"),
+                                );
+                            }
+                            description__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Required => {
+                            if required__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("required"));
+                            }
+                            required__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DefaultValue => {
+                            if default_value__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("defaultValue"),
+                                );
+                            }
+                            default_value__ = map_.next_value()?;
+                        }
+                        GeneratedField::Type => {
+                            if r#type__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("type"));
+                            }
+                            r#type__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ConfigField {
+                    name: name__.unwrap_or_default(),
+                    description: description__.unwrap_or_default(),
+                    required: required__.unwrap_or_default(),
+                    default_value: default_value__,
+                    r#type: r#type__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ConfigField",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ConfigSchema {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.version != 0 {
+            len += 1;
+        }
+        if !self.fields.is_empty() {
+            len += 1;
+        }
+        if self.launch_rules.is_some() {
+            len += 1;
+        }
+        if self.json_schema.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ConfigSchema", len)?;
+        if self.version != 0 {
+            struct_ser.serialize_field("version", &self.version)?;
+        }
+        if !self.fields.is_empty() {
+            struct_ser.serialize_field("fields", &self.fields)?;
+        }
+        if let Some(v) = self.launch_rules.as_ref() {
+            struct_ser.serialize_field("launchRules", v)?;
+        }
+        if let Some(v) = self.json_schema.as_ref() {
+            struct_ser.serialize_field("jsonSchema", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ConfigSchema {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "version",
+            "fields",
+            "launch_rules",
+            "launchRules",
+            "json_schema",
+            "jsonSchema",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Version,
+            Fields,
+            LaunchRules,
+            JsonSchema,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "version" => Ok(GeneratedField::Version),
+                            "fields" => Ok(GeneratedField::Fields),
+                            "launchRules" | "launch_rules" => {
+                                Ok(GeneratedField::LaunchRules)
+                            }
+                            "jsonSchema" | "json_schema" => {
+                                Ok(GeneratedField::JsonSchema)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ConfigSchema;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ConfigSchema")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ConfigSchema, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut version__ = None;
+                let mut fields__ = None;
+                let mut launch_rules__ = None;
+                let mut json_schema__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Version => {
+                            if version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("version"));
+                            }
+                            version__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::Fields => {
+                            if fields__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("fields"));
+                            }
+                            fields__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LaunchRules => {
+                            if launch_rules__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("launchRules"),
+                                );
+                            }
+                            launch_rules__ = map_.next_value()?;
+                        }
+                        GeneratedField::JsonSchema => {
+                            if json_schema__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("jsonSchema"));
+                            }
+                            json_schema__ = map_.next_value()?;
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ConfigSchema {
+                    version: version__.unwrap_or_default(),
+                    fields: fields__.unwrap_or_default(),
+                    launch_rules: launch_rules__,
+                    json_schema: json_schema__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ConfigSchema",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ConfigType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.kind.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ConfigType", len)?;
+        if let Some(v) = self.kind.as_ref() {
+            match v {
+                config_type::Kind::StringType(v) => {
+                    struct_ser.serialize_field("stringType", v)?;
+                }
+                config_type::Kind::IntegerType(v) => {
+                    struct_ser.serialize_field("integerType", v)?;
+                }
+                config_type::Kind::BooleanType(v) => {
+                    struct_ser.serialize_field("booleanType", v)?;
+                }
+                config_type::Kind::ListType(v) => {
+                    struct_ser.serialize_field("listType", v)?;
+                }
+                config_type::Kind::MapType(v) => {
+                    struct_ser.serialize_field("mapType", v)?;
+                }
+                config_type::Kind::ObjectType(v) => {
+                    struct_ser.serialize_field("objectType", v)?;
+                }
+                config_type::Kind::ReferenceType(v) => {
+                    struct_ser.serialize_field("referenceType", v)?;
+                }
+                config_type::Kind::SecretOrStringType(v) => {
+                    struct_ser.serialize_field("secretOrStringType", v)?;
+                }
+            }
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ConfigType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "string_type",
+            "stringType",
+            "integer_type",
+            "integerType",
+            "boolean_type",
+            "booleanType",
+            "list_type",
+            "listType",
+            "map_type",
+            "mapType",
+            "object_type",
+            "objectType",
+            "reference_type",
+            "referenceType",
+            "secret_or_string_type",
+            "secretOrStringType",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            StringType,
+            IntegerType,
+            BooleanType,
+            ListType,
+            MapType,
+            ObjectType,
+            ReferenceType,
+            SecretOrStringType,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "stringType" | "string_type" => {
+                                Ok(GeneratedField::StringType)
+                            }
+                            "integerType" | "integer_type" => {
+                                Ok(GeneratedField::IntegerType)
+                            }
+                            "booleanType" | "boolean_type" => {
+                                Ok(GeneratedField::BooleanType)
+                            }
+                            "listType" | "list_type" => Ok(GeneratedField::ListType),
+                            "mapType" | "map_type" => Ok(GeneratedField::MapType),
+                            "objectType" | "object_type" => {
+                                Ok(GeneratedField::ObjectType)
+                            }
+                            "referenceType" | "reference_type" => {
+                                Ok(GeneratedField::ReferenceType)
+                            }
+                            "secretOrStringType" | "secret_or_string_type" => {
+                                Ok(GeneratedField::SecretOrStringType)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ConfigType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ConfigType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ConfigType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut kind__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::StringType => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("stringType"));
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::StringType);
+                        }
+                        GeneratedField::IntegerType => {
+                            if kind__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("integerType"),
+                                );
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::IntegerType);
+                        }
+                        GeneratedField::BooleanType => {
+                            if kind__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("booleanType"),
+                                );
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::BooleanType);
+                        }
+                        GeneratedField::ListType => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("listType"));
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::ListType);
+                        }
+                        GeneratedField::MapType => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mapType"));
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::MapType);
+                        }
+                        GeneratedField::ObjectType => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("objectType"));
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::ObjectType);
+                        }
+                        GeneratedField::ReferenceType => {
+                            if kind__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("referenceType"),
+                                );
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::ReferenceType);
+                        }
+                        GeneratedField::SecretOrStringType => {
+                            if kind__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("secretOrStringType"),
+                                );
+                            }
+                            kind__ = map_
+                                .next_value::<::std::option::Option<_>>()?
+                                .map(config_type::Kind::SecretOrStringType);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ConfigType { kind: kind__ })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ConfigType",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -7074,6 +8124,9 @@ impl serde::Serialize for ImageFamily {
         if self.listed {
             len += 1;
         }
+        if !self.config_schemas.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.ImageFamily", len)?;
         if !self.name.is_empty() {
@@ -7103,6 +8156,9 @@ impl serde::Serialize for ImageFamily {
         if self.listed {
             struct_ser.serialize_field("listed", &self.listed)?;
         }
+        if !self.config_schemas.is_empty() {
+            struct_ser.serialize_field("configSchemas", &self.config_schemas)?;
+        }
         struct_ser.end()
     }
 }
@@ -7125,6 +8181,8 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
             "supportEndTime",
             "available",
             "listed",
+            "config_schemas",
+            "configSchemas",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -7137,6 +8195,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
             SupportEndTime,
             Available,
             Listed,
+            ConfigSchemas,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -7177,6 +8236,9 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                             }
                             "available" => Ok(GeneratedField::Available),
                             "listed" => Ok(GeneratedField::Listed),
+                            "configSchemas" | "config_schemas" => {
+                                Ok(GeneratedField::ConfigSchemas)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -7209,6 +8271,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                 let mut support_end_time__ = None;
                 let mut available__ = None;
                 let mut listed__ = None;
+                let mut config_schemas__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -7271,6 +8334,14 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                             }
                             listed__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ConfigSchemas => {
+                            if config_schemas__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("configSchemas"),
+                                );
+                            }
+                            config_schemas__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -7286,6 +8357,7 @@ impl<'de> serde::Deserialize<'de> for ImageFamily {
                     support_end_time: support_end_time__,
                     available: available__.unwrap_or_default(),
                     listed: listed__.unwrap_or_default(),
+                    config_schemas: config_schemas__.unwrap_or_default(),
                 })
             }
         }
@@ -9220,6 +10292,145 @@ impl<'de> serde::Deserialize<'de> for InstanceUserData {
             )
     }
 }
+impl serde::Serialize for IntegerType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.minimum.is_some() {
+            len += 1;
+        }
+        if self.maximum.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.IntegerType", len)?;
+        if let Some(v) = self.minimum.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("minimum", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.maximum.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("maximum", ToString::to_string(&v).as_str())?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for IntegerType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["minimum", "maximum"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Minimum,
+            Maximum,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "minimum" => Ok(GeneratedField::Minimum),
+                            "maximum" => Ok(GeneratedField::Maximum),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = IntegerType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.IntegerType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<IntegerType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut minimum__ = None;
+                let mut maximum__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Minimum => {
+                            if minimum__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("minimum"));
+                            }
+                            minimum__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::Maximum => {
+                            if maximum__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maximum"));
+                            }
+                            maximum__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(IntegerType {
+                    minimum: minimum__,
+                    maximum: maximum__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.IntegerType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for InterfaceAddresses {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -9731,6 +10942,305 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for LaunchRules {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.image_config != 0 {
+            len += 1;
+        }
+        if self.key_pair != 0 {
+            len += 1;
+        }
+        if self.login_user != 0 {
+            len += 1;
+        }
+        if self.user_data != 0 {
+            len += 1;
+        }
+        if self.service_account != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.LaunchRules", len)?;
+        if self.image_config != 0 {
+            let v = launch_rules::Rule::try_from(self.image_config)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.image_config),
+                ))?;
+            struct_ser.serialize_field("imageConfig", &v)?;
+        }
+        if self.key_pair != 0 {
+            let v = launch_rules::Rule::try_from(self.key_pair)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.key_pair),
+                ))?;
+            struct_ser.serialize_field("keyPair", &v)?;
+        }
+        if self.login_user != 0 {
+            let v = launch_rules::Rule::try_from(self.login_user)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.login_user),
+                ))?;
+            struct_ser.serialize_field("loginUser", &v)?;
+        }
+        if self.user_data != 0 {
+            let v = launch_rules::Rule::try_from(self.user_data)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.user_data),
+                ))?;
+            struct_ser.serialize_field("userData", &v)?;
+        }
+        if self.service_account != 0 {
+            let v = launch_rules::Rule::try_from(self.service_account)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.service_account),
+                ))?;
+            struct_ser.serialize_field("serviceAccount", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for LaunchRules {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "image_config",
+            "imageConfig",
+            "key_pair",
+            "keyPair",
+            "login_user",
+            "loginUser",
+            "user_data",
+            "userData",
+            "service_account",
+            "serviceAccount",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ImageConfig,
+            KeyPair,
+            LoginUser,
+            UserData,
+            ServiceAccount,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "imageConfig" | "image_config" => {
+                                Ok(GeneratedField::ImageConfig)
+                            }
+                            "keyPair" | "key_pair" => Ok(GeneratedField::KeyPair),
+                            "loginUser" | "login_user" => Ok(GeneratedField::LoginUser),
+                            "userData" | "user_data" => Ok(GeneratedField::UserData),
+                            "serviceAccount" | "service_account" => {
+                                Ok(GeneratedField::ServiceAccount)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = LaunchRules;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.LaunchRules")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<LaunchRules, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut image_config__ = None;
+                let mut key_pair__ = None;
+                let mut login_user__ = None;
+                let mut user_data__ = None;
+                let mut service_account__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ImageConfig => {
+                            if image_config__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("imageConfig"),
+                                );
+                            }
+                            image_config__ = Some(
+                                map_.next_value::<launch_rules::Rule>()? as i32,
+                            );
+                        }
+                        GeneratedField::KeyPair => {
+                            if key_pair__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("keyPair"));
+                            }
+                            key_pair__ = Some(
+                                map_.next_value::<launch_rules::Rule>()? as i32,
+                            );
+                        }
+                        GeneratedField::LoginUser => {
+                            if login_user__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("loginUser"));
+                            }
+                            login_user__ = Some(
+                                map_.next_value::<launch_rules::Rule>()? as i32,
+                            );
+                        }
+                        GeneratedField::UserData => {
+                            if user_data__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("userData"));
+                            }
+                            user_data__ = Some(
+                                map_.next_value::<launch_rules::Rule>()? as i32,
+                            );
+                        }
+                        GeneratedField::ServiceAccount => {
+                            if service_account__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("serviceAccount"),
+                                );
+                            }
+                            service_account__ = Some(
+                                map_.next_value::<launch_rules::Rule>()? as i32,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(LaunchRules {
+                    image_config: image_config__.unwrap_or_default(),
+                    key_pair: key_pair__.unwrap_or_default(),
+                    login_user: login_user__.unwrap_or_default(),
+                    user_data: user_data__.unwrap_or_default(),
+                    service_account: service_account__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.LaunchRules",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for launch_rules::Rule {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "RULE_UNSPECIFIED",
+            Self::Allowed => "ALLOWED",
+            Self::Refused => "REFUSED",
+            Self::Required => "REQUIRED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for launch_rules::Rule {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["RULE_UNSPECIFIED", "ALLOWED", "REFUSED", "REQUIRED"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = launch_rules::Rule;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(launch_rules::Rule::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x.try_into().ok().or_else(|| Some(launch_rules::Rule::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "RULE_UNSPECIFIED" => Ok(launch_rules::Rule::Unspecified),
+                    "ALLOWED" => Ok(launch_rules::Rule::Allowed),
+                    "REFUSED" => Ok(launch_rules::Rule::Refused),
+                    "REQUIRED" => Ok(launch_rules::Rule::Required),
+                    _ => Ok(launch_rules::Rule::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for LaunchTemplate {
@@ -13406,6 +14916,158 @@ impl<'de> serde::Deserialize<'de> for ListPublicImagesResponse {
             )
     }
 }
+impl serde::Serialize for ListType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.element.is_some() {
+            len += 1;
+        }
+        if self.max_items.is_some() {
+            len += 1;
+        }
+        if !self.unique_field.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ListType", len)?;
+        if let Some(v) = self.element.as_ref() {
+            struct_ser.serialize_field("element", v)?;
+        }
+        if let Some(v) = self.max_items.as_ref() {
+            struct_ser.serialize_field("maxItems", v)?;
+        }
+        if !self.unique_field.is_empty() {
+            struct_ser.serialize_field("uniqueField", &self.unique_field)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "element",
+            "max_items",
+            "maxItems",
+            "unique_field",
+            "uniqueField",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Element,
+            MaxItems,
+            UniqueField,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "element" => Ok(GeneratedField::Element),
+                            "maxItems" | "max_items" => Ok(GeneratedField::MaxItems),
+                            "uniqueField" | "unique_field" => {
+                                Ok(GeneratedField::UniqueField)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ListType")
+            }
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ListType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut element__ = None;
+                let mut max_items__ = None;
+                let mut unique_field__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Element => {
+                            if element__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("element"));
+                            }
+                            element__ = map_.next_value()?;
+                        }
+                        GeneratedField::MaxItems => {
+                            if max_items__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxItems"));
+                            }
+                            max_items__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::UniqueField => {
+                            if unique_field__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("uniqueField"),
+                                );
+                            }
+                            unique_field__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListType {
+                    element: element__,
+                    max_items: max_items__,
+                    unique_field: unique_field__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ListType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for ListVolumeAttachmentsRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13847,6 +15509,162 @@ impl<'de> serde::Deserialize<'de> for LocalDisk {
             )
     }
 }
+impl serde::Serialize for MapType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.key_format != 0 {
+            len += 1;
+        }
+        if self.value.is_some() {
+            len += 1;
+        }
+        if self.max_entries.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.MapType", len)?;
+        if self.key_format != 0 {
+            let v = string_type::Format::try_from(self.key_format)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.key_format),
+                ))?;
+            struct_ser.serialize_field("keyFormat", &v)?;
+        }
+        if let Some(v) = self.value.as_ref() {
+            struct_ser.serialize_field("value", v)?;
+        }
+        if let Some(v) = self.max_entries.as_ref() {
+            struct_ser.serialize_field("maxEntries", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for MapType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "key_format",
+            "keyFormat",
+            "value",
+            "max_entries",
+            "maxEntries",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            KeyFormat,
+            Value,
+            MaxEntries,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "keyFormat" | "key_format" => Ok(GeneratedField::KeyFormat),
+                            "value" => Ok(GeneratedField::Value),
+                            "maxEntries" | "max_entries" => {
+                                Ok(GeneratedField::MaxEntries)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = MapType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.MapType")
+            }
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<MapType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut key_format__ = None;
+                let mut value__ = None;
+                let mut max_entries__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::KeyFormat => {
+                            if key_format__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("keyFormat"));
+                            }
+                            key_format__ = Some(
+                                map_.next_value::<string_type::Format>()? as i32,
+                            );
+                        }
+                        GeneratedField::Value => {
+                            if value__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("value"));
+                            }
+                            value__ = map_.next_value()?;
+                        }
+                        GeneratedField::MaxEntries => {
+                            if max_entries__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxEntries"));
+                            }
+                            max_entries__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(MapType {
+                    key_format: key_format__.unwrap_or_default(),
+                    value: value__,
+                    max_entries: max_entries__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.MapType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for NetworkInterfaceSpec {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13970,6 +15788,262 @@ impl<'de> serde::Deserialize<'de> for NetworkInterfaceSpec {
         deserializer
             .deserialize_struct(
                 "origincloud.compute.v1beta1.NetworkInterfaceSpec",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ObjectType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.fields.is_empty() {
+            len += 1;
+        }
+        if !self.exclusive_groups.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ObjectType", len)?;
+        if !self.fields.is_empty() {
+            struct_ser.serialize_field("fields", &self.fields)?;
+        }
+        if !self.exclusive_groups.is_empty() {
+            struct_ser.serialize_field("exclusiveGroups", &self.exclusive_groups)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ObjectType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["fields", "exclusive_groups", "exclusiveGroups"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Fields,
+            ExclusiveGroups,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "fields" => Ok(GeneratedField::Fields),
+                            "exclusiveGroups" | "exclusive_groups" => {
+                                Ok(GeneratedField::ExclusiveGroups)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ObjectType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ObjectType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ObjectType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut fields__ = None;
+                let mut exclusive_groups__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Fields => {
+                            if fields__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("fields"));
+                            }
+                            fields__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ExclusiveGroups => {
+                            if exclusive_groups__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("exclusiveGroups"),
+                                );
+                            }
+                            exclusive_groups__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ObjectType {
+                    fields: fields__.unwrap_or_default(),
+                    exclusive_groups: exclusive_groups__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ObjectType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for object_type::ExclusiveGroup {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.fields.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.ObjectType.ExclusiveGroup",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.fields.is_empty() {
+            struct_ser.serialize_field("fields", &self.fields)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for object_type::ExclusiveGroup {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "fields"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Fields,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "fields" => Ok(GeneratedField::Fields),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = object_type::ExclusiveGroup;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.ObjectType.ExclusiveGroup",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<object_type::ExclusiveGroup, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut fields__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Fields => {
+                            if fields__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("fields"));
+                            }
+                            fields__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(object_type::ExclusiveGroup {
+                    name: name__.unwrap_or_default(),
+                    fields: fields__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ObjectType.ExclusiveGroup",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -14783,6 +16857,209 @@ impl<'de> serde::Deserialize<'de> for PublicImageBlockDevice {
             )
     }
 }
+impl serde::Serialize for ReferenceType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.kind != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.ReferenceType", len)?;
+        if self.kind != 0 {
+            let v = reference_type::Kind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.kind),
+                ))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ReferenceType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["kind"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Kind,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "kind" => Ok(GeneratedField::Kind),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ReferenceType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.ReferenceType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ReferenceType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut kind__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(
+                                map_.next_value::<reference_type::Kind>()? as i32,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ReferenceType {
+                    kind: kind__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ReferenceType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for reference_type::Kind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "KIND_UNSPECIFIED",
+            Self::SecretVersion => "SECRET_VERSION",
+            Self::Volume => "VOLUME",
+            Self::StorageObject => "STORAGE_OBJECT",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for reference_type::Kind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "KIND_UNSPECIFIED",
+            "SECRET_VERSION",
+            "VOLUME",
+            "STORAGE_OBJECT",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = reference_type::Kind;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(reference_type::Kind::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(reference_type::Kind::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "KIND_UNSPECIFIED" => Ok(reference_type::Kind::Unspecified),
+                    "SECRET_VERSION" => Ok(reference_type::Kind::SecretVersion),
+                    "VOLUME" => Ok(reference_type::Kind::Volume),
+                    "STORAGE_OBJECT" => Ok(reference_type::Kind::StorageObject),
+                    _ => Ok(reference_type::Kind::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
 impl serde::Serialize for SetInstanceUserDataRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -15267,6 +17544,286 @@ impl<'de> serde::Deserialize<'de> for StopInstanceRequest {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for StringType {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.max_length.is_some() {
+            len += 1;
+        }
+        if self.format != 0 {
+            len += 1;
+        }
+        if !self.refused_prefixes.is_empty() {
+            len += 1;
+        }
+        if !self.enum_values.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.StringType", len)?;
+        if let Some(v) = self.max_length.as_ref() {
+            struct_ser.serialize_field("maxLength", v)?;
+        }
+        if self.format != 0 {
+            let v = string_type::Format::try_from(self.format)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.format),
+                ))?;
+            struct_ser.serialize_field("format", &v)?;
+        }
+        if !self.refused_prefixes.is_empty() {
+            struct_ser.serialize_field("refusedPrefixes", &self.refused_prefixes)?;
+        }
+        if !self.enum_values.is_empty() {
+            struct_ser.serialize_field("enumValues", &self.enum_values)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StringType {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "max_length",
+            "maxLength",
+            "format",
+            "refused_prefixes",
+            "refusedPrefixes",
+            "enum_values",
+            "enumValues",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            MaxLength,
+            Format,
+            RefusedPrefixes,
+            EnumValues,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "maxLength" | "max_length" => Ok(GeneratedField::MaxLength),
+                            "format" => Ok(GeneratedField::Format),
+                            "refusedPrefixes" | "refused_prefixes" => {
+                                Ok(GeneratedField::RefusedPrefixes)
+                            }
+                            "enumValues" | "enum_values" => {
+                                Ok(GeneratedField::EnumValues)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StringType;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.compute.v1beta1.StringType")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<StringType, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut max_length__ = None;
+                let mut format__ = None;
+                let mut refused_prefixes__ = None;
+                let mut enum_values__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::MaxLength => {
+                            if max_length__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxLength"));
+                            }
+                            max_length__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::Format => {
+                            if format__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("format"));
+                            }
+                            format__ = Some(
+                                map_.next_value::<string_type::Format>()? as i32,
+                            );
+                        }
+                        GeneratedField::RefusedPrefixes => {
+                            if refused_prefixes__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("refusedPrefixes"),
+                                );
+                            }
+                            refused_prefixes__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::EnumValues => {
+                            if enum_values__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("enumValues"));
+                            }
+                            enum_values__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(StringType {
+                    max_length: max_length__,
+                    format: format__.unwrap_or_default(),
+                    refused_prefixes: refused_prefixes__.unwrap_or_default(),
+                    enum_values: enum_values__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.StringType",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for string_type::Format {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "FORMAT_UNSPECIFIED",
+            Self::EnvName => "ENV_NAME",
+            Self::AbsolutePath => "ABSOLUTE_PATH",
+            Self::FileName => "FILE_NAME",
+            Self::OciReference => "OCI_REFERENCE",
+            Self::UidGid => "UID_GID",
+            Self::Duration => "DURATION",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for string_type::Format {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "FORMAT_UNSPECIFIED",
+            "ENV_NAME",
+            "ABSOLUTE_PATH",
+            "FILE_NAME",
+            "OCI_REFERENCE",
+            "UID_GID",
+            "DURATION",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = string_type::Format;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(string_type::Format::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(string_type::Format::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "FORMAT_UNSPECIFIED" => Ok(string_type::Format::Unspecified),
+                    "ENV_NAME" => Ok(string_type::Format::EnvName),
+                    "ABSOLUTE_PATH" => Ok(string_type::Format::AbsolutePath),
+                    "FILE_NAME" => Ok(string_type::Format::FileName),
+                    "OCI_REFERENCE" => Ok(string_type::Format::OciReference),
+                    "UID_GID" => Ok(string_type::Format::UidGid),
+                    "DURATION" => Ok(string_type::Format::Duration),
+                    _ => Ok(string_type::Format::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for UpdateHealthCheckRequest {
@@ -16512,7 +19069,8 @@ impl ImageFamilyClient {
         self.service.call(call).await
     }
     /// Lists every image family, including those no longer offered: check
-    /// `available` before launching from one.
+    /// `available` before launching from one. Leaves out each family's
+    /// `config_schemas`, for size: `GetImageFamily` returns them.
     pub async fn list_image_families(
         &self,
         request: ListImageFamiliesRequest,
