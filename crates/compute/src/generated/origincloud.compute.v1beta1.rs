@@ -2350,6 +2350,13 @@ pub struct PublicImage {
     /// `SHA256SUMS`. Set with `source_uri`, and empty without it.
     #[prost(string, tag = "15")]
     pub source_sha256: ::prost::alloc::string::String,
+    /// The version of its image family's configuration schema the image
+    /// implements: the `image_config` block a launch from it may carry is
+    /// checked against this version, not against the family's newest. 0 for an
+    /// image without one: an image of no family, or of a family without a
+    /// configuration schema.
+    #[prost(int32, tag = "16")]
+    pub config_schema_version: i32,
 }
 /// A disk of a public image.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -16385,6 +16392,9 @@ impl serde::Serialize for PublicImage {
         if !self.source_sha256.is_empty() {
             len += 1;
         }
+        if self.config_schema_version != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.PublicImage", len)?;
         if !self.name.is_empty() {
@@ -16441,6 +16451,10 @@ impl serde::Serialize for PublicImage {
         if !self.source_sha256.is_empty() {
             struct_ser.serialize_field("sourceSha256", &self.source_sha256)?;
         }
+        if self.config_schema_version != 0 {
+            struct_ser
+                .serialize_field("configSchemaVersion", &self.config_schema_version)?;
+        }
         struct_ser.end()
     }
 }
@@ -16474,6 +16488,8 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
             "sourceUri",
             "source_sha256",
             "sourceSha256",
+            "config_schema_version",
+            "configSchemaVersion",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -16491,6 +16507,7 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
             ObsoleteTime,
             SourceUri,
             SourceSha256,
+            ConfigSchemaVersion,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -16548,6 +16565,9 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                             "sourceSha256" | "source_sha256" => {
                                 Ok(GeneratedField::SourceSha256)
                             }
+                            "configSchemaVersion" | "config_schema_version" => {
+                                Ok(GeneratedField::ConfigSchemaVersion)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -16585,6 +16605,7 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                 let mut obsolete_time__ = None;
                 let mut source_uri__ = None;
                 let mut source_sha256__ = None;
+                let mut config_schema_version__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -16693,6 +16714,18 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                             }
                             source_sha256__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ConfigSchemaVersion => {
+                            if config_schema_version__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("configSchemaVersion"),
+                                );
+                            }
+                            config_schema_version__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -16713,6 +16746,7 @@ impl<'de> serde::Deserialize<'de> for PublicImage {
                     obsolete_time: obsolete_time__,
                     source_uri: source_uri__.unwrap_or_default(),
                     source_sha256: source_sha256__.unwrap_or_default(),
+                    config_schema_version: config_schema_version__.unwrap_or_default(),
                 })
             }
         }
