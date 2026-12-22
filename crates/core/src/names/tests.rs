@@ -345,7 +345,14 @@ fn each_principal_kind_has_its_own_form() {
         (
             "//iam.origincloudapis.eu/organizations/o-1/serviceAccounts/sa-1",
             Principal::ServiceAccount {
-                organization: "o-1",
+                parent: ServiceAccountParent::Organization("o-1"),
+                service_account: "sa-1",
+            },
+        ),
+        (
+            "//iam.origincloudapis.eu/projects/p-1/serviceAccounts/sa-1",
+            Principal::ServiceAccount {
+                parent: ServiceAccountParent::Project("p-1"),
                 service_account: "sa-1",
             },
         ),
@@ -376,11 +383,28 @@ fn other_names_are_no_principal() {
         // A principal's spelling on another service.
         "//resourcemanager.origincloudapis.eu/users/u-1",
         // A child of a principal.
+        "//iam.origincloudapis.eu/organizations/o/serviceAccounts/sa/keys/k",
+        "//iam.origincloudapis.eu/organizations/o/serviceAccounts/sa/hmacKeys/h",
         "//iam.origincloudapis.eu/organizations/o/serviceAccounts/sa/federatedCredentials/f",
+        "//iam.origincloudapis.eu/projects/p/serviceAccounts/sa/keys/k",
+        "//iam.origincloudapis.eu/projects/p/serviceAccounts/sa/hmacKeys/h",
+        "//iam.origincloudapis.eu/projects/p/serviceAccounts/sa/federatedCredentials/f",
+        // An account under another root, or on another service.
+        "//iam.origincloudapis.eu/folders/f/serviceAccounts/sa",
+        "//iam.origincloudapis.eu/serviceAccounts/sa",
+        "//resourcemanager.origincloudapis.eu/projects/p/serviceAccounts/sa",
         "//iam.origincloudapis.eu/users/u-1/sessions/s",
         "//iam.origincloudapis.eu/roles/iam.editor",
     ] {
         assert_eq!(FullName::parse(full).unwrap().principal(), None, "{full}");
+    }
+    // An empty segment makes no full name, and so no principal.
+    for full in [
+        "//iam.origincloudapis.eu/organizations//serviceAccounts/sa",
+        "//iam.origincloudapis.eu/projects//serviceAccounts/sa",
+        "//iam.origincloudapis.eu/projects/p/serviceAccounts/",
+    ] {
+        assert!(FullName::parse(full).is_err(), "{full}");
     }
 }
 
@@ -389,8 +413,16 @@ fn a_principal_s_part_is_one_segment() {
     for principal in [
         Principal::User { user: "u/1" },
         Principal::ServiceAccount {
-            organization: "o",
+            parent: ServiceAccountParent::Organization("o"),
             service_account: "sa/keys/k",
+        },
+        Principal::ServiceAccount {
+            parent: ServiceAccountParent::Project("p/serviceAccounts/other"),
+            service_account: "sa",
+        },
+        Principal::ServiceAccount {
+            parent: ServiceAccountParent::Project(""),
+            service_account: "sa",
         },
         Principal::ServiceAgent {
             service_agent: "a/b",

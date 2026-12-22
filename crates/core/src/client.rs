@@ -223,7 +223,9 @@ impl ClientBuilder {
     }
 
     /// Acts as the service account `service_account`, by its full name
-    /// (`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`):
+    /// (`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`):
     /// the credentials' token is exchanged at the security token service
     /// for the account's, which every call is sent with
     /// ([`Impersonated`](crate::Impersonated)). The credentials must give a
