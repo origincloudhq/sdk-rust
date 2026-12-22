@@ -250,9 +250,15 @@ impl FullName {
                 "serviceAccounts",
                 service_account,
             ] => Some(Principal::ServiceAccount {
-                organization,
+                parent: ServiceAccountParent::Organization(organization),
                 service_account,
             }),
+            ["projects", project, "serviceAccounts", service_account] => {
+                Some(Principal::ServiceAccount {
+                    parent: ServiceAccountParent::Project(project),
+                    service_account,
+                })
+            }
             ["serviceAgents", service_agent] => Some(Principal::ServiceAgent { service_agent }),
             ["services", service] => Some(Principal::Service { service }),
             _ => None,
@@ -302,11 +308,13 @@ pub enum Principal<'a> {
         /// The user's id.
         user: &'a str,
     },
-    /// An organization's service account:
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+    /// A service account, of an organization or of a project:
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
     ServiceAccount {
-        /// The organization's id.
-        organization: &'a str,
+        /// Where the account belongs.
+        parent: ServiceAccountParent<'a>,
         /// The service account's id.
         service_account: &'a str,
     },
@@ -324,18 +332,33 @@ pub enum Principal<'a> {
     },
 }
 
+/// Where a service account belongs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ServiceAccountParent<'a> {
+    /// `organizations/{organization}`: the organization's id.
+    Organization(&'a str),
+    /// `projects/{project}`: the project's id.
+    Project(&'a str),
+}
+
 impl Principal<'_> {
     /// The principal's full name.
     pub fn full_name(&self) -> Result<FullName, FullNameError> {
         let (relative, parts) = match *self {
             Principal::User { user } => (format!("users/{user}"), vec![user]),
             Principal::ServiceAccount {
-                organization,
+                parent,
                 service_account,
-            } => (
-                format!("organizations/{organization}/serviceAccounts/{service_account}"),
-                vec![organization, service_account],
-            ),
+            } => {
+                let (collection, parent) = match parent {
+                    ServiceAccountParent::Organization(id) => ("organizations", id),
+                    ServiceAccountParent::Project(id) => ("projects", id),
+                };
+                (
+                    format!("{collection}/{parent}/serviceAccounts/{service_account}"),
+                    vec![parent, service_account],
+                )
+            }
             Principal::ServiceAgent { service_agent } => (
                 format!("serviceAgents/{service_agent}"),
                 vec![service_agent],

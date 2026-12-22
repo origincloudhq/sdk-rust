@@ -1243,7 +1243,9 @@ pub struct Impersonated {
 #[cfg(not(target_arch = "wasm32"))]
 impl Impersonated {
     /// Acts as the service account `service_account`, its full name
-    /// (`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`),
+    /// (`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`),
     /// with the tokens `base` supplies, such as those
     /// [`default_credentials`] finds. A name that isn't a service
     /// account's is refused.
@@ -1263,7 +1265,8 @@ impl Impersonated {
         if !is_account {
             return Err(Error::Config(format!(
                 "the service account to impersonate must be its full name, \
-                 //iam.origincloudapis.eu/organizations/{{organization}}/serviceAccounts/{{service_account}}, \
+                 //iam.origincloudapis.eu/organizations/{{organization}}/serviceAccounts/{{service_account}} \
+                 or //iam.origincloudapis.eu/projects/{{project}}/serviceAccounts/{{service_account}}, \
                  got {service_account:?}"
             )));
         }
@@ -2273,5 +2276,34 @@ ao6XiaIxhBdJ6jPPWX/9086Bti4LIfP+qzNTxPn85k7f+yGc6aQoBkr1
         };
         assert_eq!(field("subject_token"), Some("stored-access"));
         assert_eq!(field("service_account"), Some(IMPERSONATED));
+    }
+
+    #[tokio::test]
+    async fn a_project_s_service_account_is_impersonated() {
+        const ACCOUNT: &str = "//iam.origincloudapis.eu/projects/p/serviceAccounts/deployer";
+        let form = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = Arc::clone(&form);
+        let sts = fake_server::FakeServer::start(move |r| {
+            *seen.lock().unwrap() = fake_server::Received {
+                query: r.text(),
+                ..r
+            }
+            .query_pairs();
+            async {
+                fake_server::Response::json(
+                    serde_json::json!({"access_token": "account-token", "expires_in": 300})
+                        .to_string(),
+                )
+            }
+        })
+        .await;
+        let credentials = Impersonated::new(Arc::new(AccessToken::new("person")), ACCOUNT)
+            .unwrap()
+            .with_endpoint(sts.url());
+
+        assert_eq!(credentials.token().await.unwrap(), "account-token");
+        let form = form.lock().unwrap();
+        let account = form.iter().find(|(k, _)| k == "service_account");
+        assert_eq!(account.map(|(_, v)| v.as_str()), Some(ACCOUNT));
     }
 }
