@@ -368,7 +368,8 @@ pub struct Volume {
     /// Why the volume is in `volume::State::Error`; empty otherwise.
     #[prost(string, tag = "7")]
     pub state_reason: ::prost::alloc::string::String,
-    /// When `state` is `volume::State::InUse`, the id of the volume attachment holding it.
+    /// When `state` is `volume::State::InUse`, the full name of the volume attachment holding
+    /// it, a child of the instance it is attached to.
     #[prost(string, tag = "8")]
     pub attachment: ::prost::alloc::string::String,
     /// Where the last resize is.
