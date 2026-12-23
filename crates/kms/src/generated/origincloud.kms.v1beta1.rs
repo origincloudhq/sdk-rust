@@ -477,7 +477,7 @@ pub struct DecryptRequest {
     /// The key the ciphertext was made with.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
-    /// What Encrypt or GenerateDataKey returned as `ciphertext`.
+    /// The ciphertext Encrypt or GenerateDataKey returned.
     #[prost(bytes = "vec", tag = "2")]
     pub ciphertext: ::prost::alloc::vec::Vec<u8>,
     /// The encryption context the ciphertext was made with.
@@ -533,13 +533,12 @@ pub struct SignRequest {
     /// The data to sign, at most 64 KiB.
     #[prost(bytes = "vec", tag = "2")]
     pub data: ::prost::alloc::vec::Vec<u8>,
-    /// The full name of the version of `name` to sign with,
-    /// `//kms.origincloudapis.eu/{name}/versions/{version}`.
-    /// Without it, the key's primary version signs. Name it when the
-    /// signature's verifiers must know the version before the signature
-    /// exists, for example a token whose header names its key: the primary
-    /// can change between reading it and signing. Refused with `BAD_REQUEST`
-    /// for a version of another key or a destroyed version.
+    /// The version of the key to sign with. Without it, the key's primary
+    /// version signs. GetKey returns the full name of each version. Name one
+    /// when the signature's verifiers must know the version before the
+    /// signature exists, for example a token whose header names its key: the
+    /// primary can change between reading it and signing. Refused with
+    /// `BAD_REQUEST` for a version of another key or a destroyed version.
     #[prost(string, tag = "3")]
     pub key_version: ::prost::alloc::string::String,
 }
@@ -557,8 +556,7 @@ pub struct SignResponse {
 /// The request for GetPublicKey.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetPublicKeyRequest {
-    /// The public key to return: a key version's name followed by
-    /// `/publicKey`.
+    /// The public key to return: that of a key version.
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
 }
@@ -4959,7 +4957,7 @@ impl GrantClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns a grant that hasn't expired; an expired one is `NOT_FOUND`. A
+    /// Returns a grant that hasn't expired. An expired one is `NOT_FOUND`. A
     /// grant made moments ago may be refused with `SERVICE_UNAVAILABLE`,
     /// retryable, until its zone's change arrives. Needs `kms.grant.get` on
     /// the key.
@@ -5026,7 +5024,7 @@ impl GrantClient {
             },
         )
     }
-    /// Makes a grant on an `key::Purpose::EncryptDecrypt` key for one host, refused with
+    /// Makes a grant on an `key::Purpose::EncryptDecrypt` key for one host. Refused with
     /// `BAD_REQUEST` for a key of another purpose, a host that isn't one of
     /// the region's, an empty encryption context, or a `ttl` outside 1 to 60
     /// minutes, with `CONFLICT` for a key that isn't enabled, and with
@@ -5082,7 +5080,7 @@ impl GrantClient {
             .with_body(body);
         self.service.call(call).await
     }
-    /// Ends a grant before it expires: from then on it opens nothing. Needs
+    /// Ends a grant before it expires. From then on it opens nothing. Needs
     /// `kms.grant.delete` on the key.
     pub async fn delete_grant(
         &self,
@@ -5231,14 +5229,13 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Enables or disables a key, or changes its tags: `state` and `tags` are
+    /// Enables or disables a key, or changes its tags. `state` and `tags` are
     /// the fields it changes. A disabled key refuses every operation but
     /// GetPublicKey with `CONFLICT` until it is enabled again. Setting the
     /// state or the tags the key has already succeeds and changes nothing. A
     /// deleted key can't be changed: undelete it first. A key the platform
     /// manages (`platform_managed`) is refused with `FORBIDDEN`, even when the
-    /// request would change nothing. Needs
-    /// `kms.key.update` on the key.
+    /// request would change nothing. Needs `kms.key.update` on the key.
     pub async fn update_key(
         &self,
         mut request: UpdateKeyRequest,
@@ -5274,7 +5271,7 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Deletes a key: it becomes `key::State::Deleted` at once, refuses every operation
+    /// Deletes a key. It becomes `key::State::Deleted` at once, refuses every operation
     /// but GetPublicKey, and its material is destroyed at `purge_time`, after
     /// `destroy_delay`. Until then UndeleteKey restores it, disabled. After it,
     /// nothing it encrypted can ever be decrypted again. Deleting a deleted key
@@ -5303,7 +5300,7 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Restores a deleted key whose material isn't destroyed yet: it becomes
+    /// Restores a deleted key whose material isn't destroyed yet. It becomes
     /// `key::State::Disabled`, to be enabled with UpdateKey. Refused with `CONFLICT` for a
     /// key that isn't deleted, or whose `purge_time` has passed, and with
     /// `FORBIDDEN` for a key the platform manages. Needs `kms.key.undelete` on
@@ -5331,7 +5328,7 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Adds a new version to a key and makes it the primary: new ciphertexts
+    /// Adds a new version to a key and makes it the primary. New ciphertexts
     /// and signatures use it, and every earlier version still decrypts and
     /// its public key stays readable. Refused with `CONFLICT` for a key that
     /// isn't enabled, and with `FORBIDDEN` for a key the platform manages.
@@ -5359,8 +5356,8 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Retires an encryption context on a key the platform manages, for good:
-    /// from then on every zone refuses Encrypt, Decrypt and GenerateDataKey
+    /// Retires an encryption context on a key the platform manages, for good.
+    /// From then on every zone refuses Encrypt, Decrypt and GenerateDataKey
     /// under exactly that context, and the making, renewal and use of a grant
     /// constrained to it, each with `FORBIDDEN`. A ciphertext made under it,
     /// wherever a copy of it is kept, never decrypts again. Only the platform
@@ -5393,12 +5390,12 @@ impl KeyClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Encrypts up to 64 KiB with an `key::Purpose::EncryptDecrypt` key's primary version,
-    /// bound to the encryption context. For more data, encrypt it yourself
-    /// with a data key from GenerateDataKey. Refused with `CONFLICT` for a key
-    /// that isn't enabled, with `BAD_REQUEST` for a signing key, and with
-    /// `FORBIDDEN` under a context retired on the key. Needs `kms.key.encrypt`
-    /// on the key.
+    /// Encrypts up to 64 KiB with an `key::Purpose::EncryptDecrypt` key. The key's primary
+    /// version encrypts, and the ciphertext is bound to the encryption context.
+    /// For more data, encrypt it yourself with a data key from GenerateDataKey.
+    /// Refused with `CONFLICT` for a key that isn't enabled, with `BAD_REQUEST`
+    /// for a signing key, and with `FORBIDDEN` under a context retired on the
+    /// key. Needs `kms.key.encrypt` on the key.
     pub async fn encrypt(
         &self,
         mut request: EncryptRequest,
@@ -5418,12 +5415,12 @@ impl KeyClient {
             .with_body(body);
         self.service.call(call).await
     }
-    /// Decrypts a ciphertext Encrypt or GenerateDataKey made with this key,
-    /// given the same encryption context. Refused with `BAD_REQUEST` for a
-    /// ciphertext that doesn't decrypt under this key and context, with
-    /// `CONFLICT` for a key that isn't enabled, and with `FORBIDDEN` under a
-    /// context retired on the key, whatever the ciphertext. Needs
-    /// `kms.key.decrypt` on the key.
+    /// Decrypts a ciphertext Encrypt or GenerateDataKey made with this key. It
+    /// takes the same encryption context the ciphertext was made with. Refused
+    /// with `BAD_REQUEST` for a ciphertext that doesn't decrypt under this key
+    /// and context, with `CONFLICT` for a key that isn't enabled, and with
+    /// `FORBIDDEN` under a context retired on the key, whatever the ciphertext.
+    /// Needs `kms.key.decrypt` on the key.
     pub async fn decrypt(
         &self,
         mut request: DecryptRequest,
@@ -5443,11 +5440,11 @@ impl KeyClient {
             .with_body(body);
         self.service.call(call).await
     }
-    /// Returns a new random 256-bit data key, in plaintext and encrypted under
-    /// an `key::Purpose::EncryptDecrypt` key's primary version with the encryption context.
-    /// Encrypt your data with the plaintext, keep only the ciphertext beside
-    /// it, and recover the data key with Decrypt when you need it. Refused
-    /// with `FORBIDDEN` under a context retired on the key. Needs
+    /// Returns a new random 256-bit data key, in plaintext and encrypted. An
+    /// `key::Purpose::EncryptDecrypt` key's primary version encrypts it, with the encryption
+    /// context. Encrypt your data with the plaintext, keep only the ciphertext
+    /// beside it, and recover the data key with Decrypt when you need it.
+    /// Refused with `FORBIDDEN` under a context retired on the key. Needs
     /// `kms.key.generate_data_key` on the key.
     pub async fn generate_data_key(
         &self,
@@ -5468,11 +5465,11 @@ impl KeyClient {
             .with_body(body);
         self.service.call(call).await
     }
-    /// Signs up to 64 KiB with a signing key's primary version, or the
-    /// version `key_version` names. ECDSA hashes
-    /// the data with SHA-256 itself: send the data, not a digest. Refused with
-    /// `CONFLICT` for a key that isn't enabled, and with `BAD_REQUEST` for an
-    /// `key::Purpose::EncryptDecrypt` key. Needs `kms.key.sign` on the key.
+    /// Signs up to 64 KiB with a signing key. The key's primary version signs,
+    /// or the version `key_version` names. ECDSA hashes the data with SHA-256
+    /// itself: send the data, not a digest. Refused with `CONFLICT` for a key
+    /// that isn't enabled, and with `BAD_REQUEST` for an `key::Purpose::EncryptDecrypt` key.
+    /// Needs `kms.key.sign` on the key.
     pub async fn sign(
         &self,
         mut request: SignRequest,
