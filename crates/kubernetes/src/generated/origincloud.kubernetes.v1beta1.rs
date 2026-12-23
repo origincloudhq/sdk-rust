@@ -321,6 +321,14 @@ pub struct NodePool {
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "14")]
     pub creator: ::prost::alloc::string::String,
+    /// The Kubernetes minor version the nodes run, `{major}.{minor}` such as
+    /// `1.31`: the cluster's `kubernetes_version`, or the minor version before
+    /// it. The cluster's when left empty at creation. It must be one the region
+    /// supports; a create with another is refused with `BAD_REQUEST`, and one
+    /// that is newer than the cluster's, or more than one minor version older,
+    /// with `FAILED_PRECONDITION`.
+    #[prost(string, tag = "15")]
+    pub kubernetes_version: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `NodePool`.
 pub mod node_pool {
@@ -2838,6 +2846,9 @@ impl serde::Serialize for NodePool {
         if !self.creator.is_empty() {
             len += 1;
         }
+        if !self.kubernetes_version.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.kubernetes.v1beta1.NodePool", len)?;
         if !self.name.is_empty() {
@@ -2886,6 +2897,9 @@ impl serde::Serialize for NodePool {
         if !self.creator.is_empty() {
             struct_ser.serialize_field("creator", &self.creator)?;
         }
+        if !self.kubernetes_version.is_empty() {
+            struct_ser.serialize_field("kubernetesVersion", &self.kubernetes_version)?;
+        }
         struct_ser.end()
     }
 }
@@ -2918,6 +2932,8 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             "create_time",
             "createTime",
             "creator",
+            "kubernetes_version",
+            "kubernetesVersion",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -2935,6 +2951,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             Tags,
             CreateTime,
             Creator,
+            KubernetesVersion,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -2990,6 +3007,9 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                                 Ok(GeneratedField::CreateTime)
                             }
                             "creator" => Ok(GeneratedField::Creator),
+                            "kubernetesVersion" | "kubernetes_version" => {
+                                Ok(GeneratedField::KubernetesVersion)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3024,6 +3044,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                 let mut tags__ = None;
                 let mut create_time__ = None;
                 let mut creator__ = None;
+                let mut kubernetes_version__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3132,6 +3153,14 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                             }
                             creator__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::KubernetesVersion => {
+                            if kubernetes_version__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("kubernetesVersion"),
+                                );
+                            }
+                            kubernetes_version__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3152,6 +3181,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                     tags: tags__.unwrap_or_default(),
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
+                    kubernetes_version: kubernetes_version__.unwrap_or_default(),
                 })
             }
         }
