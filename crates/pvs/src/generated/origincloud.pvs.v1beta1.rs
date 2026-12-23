@@ -32,6 +32,7 @@ pub struct Snapshot {
     /// The principal that took the snapshot, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform took
     /// it.
     #[prost(string, tag = "10")]
@@ -398,6 +399,7 @@ pub struct Volume {
     /// The principal that created the volume, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform
     /// created it.
     #[prost(string, tag = "15")]

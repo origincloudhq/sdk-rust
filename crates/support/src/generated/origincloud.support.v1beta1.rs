@@ -31,6 +31,7 @@ pub struct Case {
     /// The principal that opened the case, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
@@ -168,6 +169,7 @@ pub struct CaseMessage {
     /// The principal that wrote the message, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "3")]
     pub author: ::prost::alloc::string::String,
