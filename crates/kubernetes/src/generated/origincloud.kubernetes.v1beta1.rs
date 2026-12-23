@@ -10,15 +10,18 @@ pub struct Cluster {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// The Kubernetes minor version the control plane runs, `{major}.{minor}`
-    /// such as `1.31`. It must be one the region supports; a create with another
-    /// is refused with `BAD_REQUEST`.
+    /// such as `1.31`. It must be one the region supports; another is refused
+    /// with `BAD_REQUEST`. An update to the next minor version upgrades the
+    /// control plane: this is the new version at once, and while the cluster
+    /// is `cluster::State::Updating` its API may still serve the one before. The version the
+    /// cluster has already changes nothing.
     #[prost(string, tag = "2")]
     pub kubernetes_version: ::prost::alloc::string::String,
     /// Where the cluster is in its lifecycle.
     #[prost(enumeration = "cluster::State", tag = "3")]
     pub state: i32,
     /// Why the cluster is `cluster::State::Failed`, why the change an `cluster::State::Updating` cluster is
-    /// making was refused, or how far a `cluster::State::Deleting` cluster's delete has got;
+    /// making was refused or takes long, or how far a `cluster::State::Deleting` cluster's delete has got;
     /// empty otherwise.
     #[prost(string, tag = "4")]
     pub state_reason: ::prost::alloc::string::String,
@@ -80,10 +83,11 @@ pub mod cluster {
         Provisioning = 1,
         /// Its API answers at `endpoint`.
         Running = 2,
-        /// A change to its control plane is under way, such as a new
-        /// `endpoint_allow_list` being applied to its endpoint; its API keeps
-        /// answering. If the change was refused, `state_reason` says why while
-        /// it is tried again.
+        /// A change to its control plane is under way: an upgrade to a new
+        /// `kubernetes_version`, a new `endpoint_allow_list` being applied to
+        /// its endpoint, or both; its API keeps answering. If the change was
+        /// refused, or an upgrade takes long, `state_reason` says why while it
+        /// is tried again.
         Updating = 3,
         /// Being deleted: its node pools first, then its control plane.
         /// `state_reason` says how far that has got, such as `deleting 2 node
@@ -174,8 +178,9 @@ pub struct UpdateClusterRequest {
     /// The cluster, by its name, with the fields to change.
     #[prost(message, optional, tag = "1")]
     pub cluster: ::core::option::Option<Cluster>,
-    /// The fields to change: `tags`, `endpoint_allow_list`, or both; `*` is
-    /// both. Each is replaced whole.
+    /// The fields to change: any of `tags`, `endpoint_allow_list` and
+    /// `kubernetes_version`; `*` is all three, but for an empty
+    /// `kubernetes_version`, which it leaves as it is. Each is replaced whole.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
     /// A UUID; a repeat with the same id returns the cluster as the first
@@ -3821,8 +3826,8 @@ impl<'de> serde::Deserialize<'de> for UpdateNodePoolRequest {
 }
 /// Calls `ClusterService`.
 ///
-/// Kubernetes clusters: creating, reading, listing, tagging and deleting
-/// them.
+/// Kubernetes clusters: creating, reading, listing, tagging, upgrading and
+/// deleting them.
 #[derive(Clone, Debug)]
 pub struct ClusterClient {
     service: ::origincloud_core::Service,
@@ -3942,10 +3947,20 @@ impl ClusterClient {
             ),
         )
     }
-    /// Changes a cluster's tags, its endpoint allow-list, or both. Needs
-    /// `kubernetes.cluster.update` on the cluster. The cluster answers with
-    /// the change at once. A `cluster::State::Deleting` cluster changes no more, and a
-    /// `cluster::State::Failed` one keeps its endpoint allow-list.
+    /// Changes a cluster's tags, its endpoint allow-list, its Kubernetes
+    /// version, or any of them together. Needs `kubernetes.cluster.update` on
+    /// the cluster. The cluster answers with the change at once. A `cluster::State::Deleting`
+    /// cluster changes no more, and a `cluster::State::Failed` one keeps its endpoint
+    /// allow-list.
+    ///
+    /// A new `kubernetes_version` upgrades the control plane: the cluster is
+    /// `cluster::State::Updating`, its API answering, until all of the control plane runs the
+    /// new version, then `cluster::State::Running`. An upgrade goes to the next minor version
+    /// only, and can't be undone. It is refused with `FAILED_PRECONDITION` for
+    /// a version that skips a minor version or is older than the cluster's,
+    /// for a cluster that isn't `cluster::State::Running`, and while a node pool runs a version
+    /// older than the cluster's: upgrade the control plane first, then each
+    /// node pool, before the next upgrade. The nodes keep their version.
     pub async fn update_cluster(
         &self,
         mut request: UpdateClusterRequest,
