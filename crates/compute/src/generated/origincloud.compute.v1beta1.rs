@@ -548,6 +548,7 @@ pub struct HealthCheck {
     /// The principal that created the health check, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "13")]
     pub creator: ::prost::alloc::string::String,
@@ -766,6 +767,7 @@ pub struct Image {
     /// The principal that created the image, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "10")]
     pub creator: ::prost::alloc::string::String,
@@ -1035,6 +1037,7 @@ pub struct LaunchTemplate {
     /// The principal that created the launch template, by its full name on
     /// iam: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,
@@ -1469,6 +1472,7 @@ pub struct Instance {
     /// The principal that launched the instance, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "14")]
     pub creator: ::prost::alloc::string::String,
@@ -2093,6 +2097,7 @@ pub struct KeyPair {
     /// The principal that created the key pair, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "5")]
     pub creator: ::prost::alloc::string::String,
@@ -2188,6 +2193,7 @@ pub struct PlacementGroup {
     /// The principal that created the placement group, by its full name on
     /// iam: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "3")]
     pub creator: ::prost::alloc::string::String,

@@ -47,6 +47,7 @@ pub struct Acl {
     /// The principal that created the ACL, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,
@@ -464,6 +465,7 @@ pub struct CustomerGateway {
     /// The principal that created the customer gateway, by its full name on
     /// iam: `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,
@@ -589,6 +591,7 @@ pub struct FloatingIp {
     /// The principal that created the floating IP, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
@@ -761,6 +764,7 @@ pub struct InternetGateway {
     /// The principal that created the internet gateway, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "5")]
     pub creator: ::prost::alloc::string::String,
@@ -871,6 +875,7 @@ pub struct NatGateway {
     /// The principal that created the NAT gateway, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "7")]
     pub creator: ::prost::alloc::string::String,
@@ -1001,6 +1006,7 @@ pub struct NetworkInterface {
     /// The principal that created the network interface, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "11")]
     pub creator: ::prost::alloc::string::String,
@@ -1168,6 +1174,7 @@ pub struct NetworkLoadBalancer {
     /// on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
@@ -1324,6 +1331,7 @@ pub struct Listener {
     /// The principal that created the listener, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,
@@ -1628,6 +1636,7 @@ pub struct ResolverPolicy {
     /// The principal that created the resolver policy, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "7")]
     pub creator: ::prost::alloc::string::String,
@@ -1938,6 +1947,7 @@ pub struct RouteTable {
     /// The principal that created the route table, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "7")]
     pub creator: ::prost::alloc::string::String,
@@ -2115,6 +2125,7 @@ pub struct SecurityGroup {
     /// The principal that created the security group, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,
@@ -2544,6 +2555,7 @@ pub struct Subnet {
     /// The principal that created the subnet, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "15")]
     pub creator: ::prost::alloc::string::String,
@@ -2664,6 +2676,7 @@ pub struct TargetGroup {
     /// The principal that created the target group, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
@@ -3082,6 +3095,7 @@ pub struct Vpc {
     /// The principal that created the VPC, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "11")]
     pub creator: ::prost::alloc::string::String,
@@ -3199,6 +3213,7 @@ pub struct VpcEndpoint {
     /// The principal that created the endpoint, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
@@ -3349,6 +3364,7 @@ pub struct VpnConnection {
     /// The principal that created the VPN connection, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "13")]
     pub creator: ::prost::alloc::string::String,
@@ -3610,6 +3626,7 @@ pub struct VpnGateway {
     /// The principal that created the VPN gateway, by its full name on iam:
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
     /// or a platform service agent's or service's name when the platform did.
     #[prost(string, tag = "6")]
     pub creator: ::prost::alloc::string::String,

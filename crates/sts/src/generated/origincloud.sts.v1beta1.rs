@@ -8,7 +8,8 @@ pub struct AssumeServiceAccountRequest {
     #[prost(string, tag = "1")]
     pub oidc_token: ::prost::alloc::string::String,
     /// The full name of the service account to assume,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. Only
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. Only
     /// its federated credentials are considered. Without it, any service
     /// account's credential that trusts the token is.
     #[prost(string, tag = "2")]
@@ -35,7 +36,8 @@ pub struct AssumeServiceAccountResponse {
     #[prost(message, optional, tag = "2")]
     pub expire_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
     /// The full name of the service account assumed,
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+    /// or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "3")]
     pub service_account: ::prost::alloc::string::String,
     /// The full name of the federated credential that trusted the token, on

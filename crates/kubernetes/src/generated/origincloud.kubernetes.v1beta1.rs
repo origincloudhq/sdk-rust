@@ -40,8 +40,9 @@ pub struct Cluster {
     #[prost(message, optional, tag = "7")]
     pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
     /// The principal that created the cluster, by its full name on iam:
-    /// `//iam.origincloudapis.eu/users/{user}`, or
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "8")]
     pub creator: ::prost::alloc::string::String,
     /// The PEM of the CA that signs the API server's serving certificate at
@@ -323,8 +324,9 @@ pub struct NodePool {
     #[prost(message, optional, tag = "13")]
     pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
     /// The principal that created the node pool, by its full name on iam:
-    /// `//iam.origincloudapis.eu/users/{user}`, or
-    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
     #[prost(string, tag = "14")]
     pub creator: ::prost::alloc::string::String,
     /// The Kubernetes minor version the nodes run, `{major}.{minor}` such as
