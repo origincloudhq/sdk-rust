@@ -300,7 +300,9 @@ pub struct NodePool {
     /// Where the node pool is in its lifecycle.
     #[prost(enumeration = "node_pool::State", tag = "10")]
     pub state: i32,
-    /// Why the node pool is `node_pool::State::Failed`; empty otherwise.
+    /// Why the node pool is `node_pool::State::Failed`. While it is `node_pool::State::Provisioning` or `node_pool::State::Updating`,
+    /// how many of its nodes aren't registered in the cluster yet, when any
+    /// aren't. Empty otherwise.
     #[prost(string, tag = "11")]
     pub state_reason: ::prost::alloc::string::String,
     /// Labels of your own, at most 50. The `origin:name` tag is the name the
@@ -338,16 +340,19 @@ pub mod node_pool {
     pub enum State {
         /// Not set.
         Unspecified = 0,
-        /// Its first nodes are being launched.
+        /// Its first nodes are being launched, or haven't all registered in the
+        /// cluster yet; `state_reason` says how many are missing.
         Provisioning = 1,
-        /// It has its node count, and its nodes are in the cluster.
+        /// It has its node count, and its nodes have registered in the cluster.
         Running = 2,
         /// Nodes are being added, removed or labelled; the nodes it keeps go on
-        /// running workloads.
+        /// running workloads. `state_reason` says how many aren't registered in
+        /// the cluster yet.
         Updating = 3,
         /// Being deleted.
         Deleting = 4,
-        /// Its nodes couldn't be launched or removed; `state_reason` says why.
+        /// Its nodes couldn't be launched or removed, or 3 in a row didn't join
+        /// the cluster within 20 minutes of their launch; `state_reason` says why.
         /// It can be deleted again.
         Failed = 5,
     }
@@ -4043,8 +4048,11 @@ impl ClusterClient {
     /// to the group the cluster binds node registration to, and to no other.
     ///
     /// An instance whose call was answered but that didn't join, because the
-    /// answer was lost or its boot failed after it, can't get another token:
-    /// replace the instance. Its node pool doesn't replace it on its own.
+    /// answer was lost or its boot failed after it, can't get another token.
+    /// Its node pool replaces it: an instance whose node isn't registered in
+    /// the cluster within 20 minutes of its launch is terminated, and a new one
+    /// is launched in its place. After 3 failed joins in a row the node pool is
+    /// `cluster::State::Failed`, and no more are launched.
     pub async fn generate_node_join_token(
         &self,
         mut request: GenerateNodeJoinTokenRequest,
@@ -4159,8 +4167,8 @@ impl NodePoolClient {
     /// Creates a node pool in a cluster. Needs `kubernetes.node_pool.create`
     /// on the cluster. Its nodes are instances in the cluster's project and
     /// count against its compute quotas. The node pool is `node_pool::State::Provisioning` at
-    /// once; the operation is done once it is `node_pool::State::Running`, with its nodes
-    /// joined, or failed once it is `node_pool::State::Failed`.
+    /// once; the operation is done once it is `node_pool::State::Running`, with every node
+    /// registered in the cluster, or failed once it is `node_pool::State::Failed`.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NodePool`] once the change is done.
     pub async fn create_node_pool(
@@ -4203,7 +4211,8 @@ impl NodePoolClient {
     /// Changes a node pool's node count, its nodes' labels or its tags. Needs
     /// `kubernetes.node_pool.update` on the node pool. The node pool is
     /// `node_pool::State::Updating` while its nodes are added, removed or labelled; the
-    /// operation is done once it is `node_pool::State::Running` again.
+    /// operation is done once it is `node_pool::State::Running` again, with every node registered
+    /// in the cluster, or failed once it is `node_pool::State::Failed`.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NodePool`] once the change is done.
     pub async fn update_node_pool(
