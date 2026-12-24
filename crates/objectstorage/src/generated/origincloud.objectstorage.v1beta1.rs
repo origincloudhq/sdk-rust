@@ -88,6 +88,13 @@ pub struct Bucket {
     /// state.
     #[prost(string, tag = "15")]
     pub state_reason: ::prost::alloc::string::String,
+    /// Whether the bucket has object lock, which keeps object versions from
+    /// being deleted or overwritten while a retention holds them. Set when the
+    /// bucket is created, and never changed after: a bucket without it can't
+    /// be given it, nor one with it lose it. A bucket with object lock has
+    /// versioning enabled from the start, and it can't be suspended.
+    #[prost(bool, tag = "16")]
+    pub object_lock_enabled: bool,
 }
 /// Nested message and enum types in `Bucket`.
 pub mod bucket {
@@ -322,6 +329,82 @@ pub mod bucket_versioning {
         }
     }
 }
+/// The default retention of a bucket with object lock: how long an object
+/// version written without a retention of its own is kept from being deleted
+/// or overwritten. It is held by the bucket's storage. Either `mode` and one
+/// of `days` and `years` are set, or the bucket has no default retention and
+/// none of them is.
+///
+/// Retention holds against requests on the bucket and its objects. It
+/// doesn't hold against the end of the organization: deleting it erases its
+/// buckets and their objects, retained versions included.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BucketDefaultRetention {
+    /// The default retention's resource name,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// How firmly the retention holds.
+    #[prost(enumeration = "bucket_default_retention::Mode", tag = "2")]
+    pub mode: i32,
+    /// How many days a version is retained from its write; unset when the
+    /// period is in years.
+    #[prost(int32, optional, tag = "3")]
+    pub days: ::core::option::Option<i32>,
+    /// How many years a version is retained from its write; unset when the
+    /// period is in days.
+    #[prost(int32, optional, tag = "4")]
+    pub years: ::core::option::Option<i32>,
+}
+/// Nested message and enum types in `BucketDefaultRetention`.
+pub mod bucket_default_retention {
+    /// How firmly a retention holds, as S3 names it.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum Mode {
+        /// Not set: the bucket has no default retention.
+        Unspecified = 0,
+        /// The version is kept until its retention ends, unless a caller who may
+        /// bypass governance retention ends it early.
+        Governance = 1,
+        /// The version is kept until its retention ends. No S3 request can
+        /// shorten or remove the retention, or delete the version before,
+        /// whatever role its caller has.
+        Compliance = 2,
+    }
+    impl Mode {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "MODE_UNSPECIFIED",
+                Self::Governance => "GOVERNANCE",
+                Self::Compliance => "COMPLIANCE",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "MODE_UNSPECIFIED" => Some(Self::Unspecified),
+                "GOVERNANCE" => Some(Self::Governance),
+                "COMPLIANCE" => Some(Self::Compliance),
+                _ => None,
+            }
+        }
+    }
+}
 /// The request for GetBucket.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetBucketRequest {
@@ -393,7 +476,8 @@ pub struct CreateBucketRequest {
     /// can take it. The name can't be changed.
     #[prost(string, tag = "2")]
     pub bucket_id: ::prost::alloc::string::String,
-    /// The bucket to create: optionally its tags.
+    /// The bucket to create: optionally its tags, and `object_lock_enabled` to
+    /// create it with object lock, which can't be changed later.
     #[prost(message, optional, tag = "3")]
     pub bucket: ::core::option::Option<Bucket>,
     /// A UUID; a repeat with the same id within a day returns the bucket the
@@ -484,6 +568,38 @@ pub struct SetBucketVersioningRequest {
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
+/// The request for GetBucketDefaultRetention.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBucketDefaultRetentionRequest {
+    /// The default retention to return,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for SetBucketDefaultRetention.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetBucketDefaultRetentionRequest {
+    /// The default retention to set or remove,
+    /// `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// How firmly the retention holds. Required with `days` or `years`; unset,
+    /// with neither of them, removes the bucket's default retention.
+    #[prost(enumeration = "bucket_default_retention::Mode", tag = "2")]
+    pub mode: i32,
+    /// How many days to retain a version from its write, 1 to 36500. Can't be
+    /// set together with `years`.
+    #[prost(int32, optional, tag = "3")]
+    pub days: ::core::option::Option<i32>,
+    /// How many years to retain a version from its write, 1 to 100. Can't be
+    /// set together with `days`.
+    #[prost(int32, optional, tag = "4")]
+    pub years: ::core::option::Option<i32>,
+    /// A UUID; a repeat with the same id within a day returns the default
+    /// retention as the first request left it instead of setting it again.
+    #[prost(string, tag = "5")]
+    pub request_id: ::prost::alloc::string::String,
+}
 impl serde::Serialize for Bucket {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -535,6 +651,9 @@ impl serde::Serialize for Bucket {
             len += 1;
         }
         if !self.state_reason.is_empty() {
+            len += 1;
+        }
+        if self.object_lock_enabled {
             len += 1;
         }
         let mut struct_ser = serializer
@@ -600,6 +719,9 @@ impl serde::Serialize for Bucket {
         if !self.state_reason.is_empty() {
             struct_ser.serialize_field("stateReason", &self.state_reason)?;
         }
+        if self.object_lock_enabled {
+            struct_ser.serialize_field("objectLockEnabled", &self.object_lock_enabled)?;
+        }
         struct_ser.end()
     }
 }
@@ -635,6 +757,8 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             "state",
             "state_reason",
             "stateReason",
+            "object_lock_enabled",
+            "objectLockEnabled",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -653,6 +777,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
             WebsiteUri,
             State,
             StateReason,
+            ObjectLockEnabled,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -713,6 +838,9 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             "stateReason" | "state_reason" => {
                                 Ok(GeneratedField::StateReason)
                             }
+                            "objectLockEnabled" | "object_lock_enabled" => {
+                                Ok(GeneratedField::ObjectLockEnabled)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -748,6 +876,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                 let mut website_uri__ = None;
                 let mut state__ = None;
                 let mut state_reason__ = None;
+                let mut object_lock_enabled__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -870,6 +999,14 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                             }
                             state_reason__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ObjectLockEnabled => {
+                            if object_lock_enabled__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("objectLockEnabled"),
+                                );
+                            }
+                            object_lock_enabled__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -891,6 +1028,7 @@ impl<'de> serde::Deserialize<'de> for Bucket {
                     website_uri: website_uri__.unwrap_or_default(),
                     state: state__.unwrap_or_default(),
                     state_reason: state_reason__.unwrap_or_default(),
+                    object_lock_enabled: object_lock_enabled__.unwrap_or_default(),
                 })
             }
         }
@@ -1284,6 +1422,268 @@ impl<'de> serde::Deserialize<'de> for bucket::Website {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for BucketDefaultRetention {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.mode != 0 {
+            len += 1;
+        }
+        if self.days.is_some() {
+            len += 1;
+        }
+        if self.years.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.BucketDefaultRetention",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.mode != 0 {
+            let v = bucket_default_retention::Mode::try_from(self.mode)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.mode),
+                ))?;
+            struct_ser.serialize_field("mode", &v)?;
+        }
+        if let Some(v) = self.days.as_ref() {
+            struct_ser.serialize_field("days", v)?;
+        }
+        if let Some(v) = self.years.as_ref() {
+            struct_ser.serialize_field("years", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BucketDefaultRetention {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "mode", "days", "years"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Mode,
+            Days,
+            Years,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "mode" => Ok(GeneratedField::Mode),
+                            "days" => Ok(GeneratedField::Days),
+                            "years" => Ok(GeneratedField::Years),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BucketDefaultRetention;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.BucketDefaultRetention",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<BucketDefaultRetention, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut mode__ = None;
+                let mut days__ = None;
+                let mut years__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Mode => {
+                            if mode__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mode"));
+                            }
+                            mode__ = Some(
+                                map_.next_value::<bucket_default_retention::Mode>()? as i32,
+                            );
+                        }
+                        GeneratedField::Days => {
+                            if days__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("days"));
+                            }
+                            days__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::Years => {
+                            if years__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("years"));
+                            }
+                            years__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(BucketDefaultRetention {
+                    name: name__.unwrap_or_default(),
+                    mode: mode__.unwrap_or_default(),
+                    days: days__,
+                    years: years__,
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.BucketDefaultRetention",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for bucket_default_retention::Mode {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "MODE_UNSPECIFIED",
+            Self::Governance => "GOVERNANCE",
+            Self::Compliance => "COMPLIANCE",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for bucket_default_retention::Mode {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["MODE_UNSPECIFIED", "GOVERNANCE", "COMPLIANCE"];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = bucket_default_retention::Mode;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket_default_retention::Mode::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(bucket_default_retention::Mode::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "MODE_UNSPECIFIED" => Ok(bucket_default_retention::Mode::Unspecified),
+                    "GOVERNANCE" => Ok(bucket_default_retention::Mode::Governance),
+                    "COMPLIANCE" => Ok(bucket_default_retention::Mode::Compliance),
+                    _ => Ok(bucket_default_retention::Mode::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for BucketVersioning {
@@ -1808,6 +2208,119 @@ impl<'de> serde::Deserialize<'de> for DeleteBucketRequest {
             )
     }
 }
+impl serde::Serialize for GetBucketDefaultRetentionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.GetBucketDefaultRetentionRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetBucketDefaultRetentionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetBucketDefaultRetentionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.GetBucketDefaultRetentionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetBucketDefaultRetentionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetBucketDefaultRetentionRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.GetBucketDefaultRetentionRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for GetBucketRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2317,6 +2830,208 @@ impl<'de> serde::Deserialize<'de> for ListBucketsResponse {
         deserializer
             .deserialize_struct(
                 "origincloud.objectstorage.v1beta1.ListBucketsResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for SetBucketDefaultRetentionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.mode != 0 {
+            len += 1;
+        }
+        if self.days.is_some() {
+            len += 1;
+        }
+        if self.years.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketDefaultRetentionRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.mode != 0 {
+            let v = bucket_default_retention::Mode::try_from(self.mode)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.mode),
+                ))?;
+            struct_ser.serialize_field("mode", &v)?;
+        }
+        if let Some(v) = self.days.as_ref() {
+            struct_ser.serialize_field("days", v)?;
+        }
+        if let Some(v) = self.years.as_ref() {
+            struct_ser.serialize_field("years", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBucketDefaultRetentionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "mode",
+            "days",
+            "years",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Mode,
+            Days,
+            Years,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "mode" => Ok(GeneratedField::Mode),
+                            "days" => Ok(GeneratedField::Days),
+                            "years" => Ok(GeneratedField::Years),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBucketDefaultRetentionRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.objectstorage.v1beta1.SetBucketDefaultRetentionRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<SetBucketDefaultRetentionRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut mode__ = None;
+                let mut days__ = None;
+                let mut years__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Mode => {
+                            if mode__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mode"));
+                            }
+                            mode__ = Some(
+                                map_.next_value::<bucket_default_retention::Mode>()? as i32,
+                            );
+                        }
+                        GeneratedField::Days => {
+                            if days__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("days"));
+                            }
+                            days__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::Years => {
+                            if years__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("years"));
+                            }
+                            years__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(SetBucketDefaultRetentionRequest {
+                    name: name__.unwrap_or_default(),
+                    mode: mode__.unwrap_or_default(),
+                    days: days__,
+                    years: years__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.objectstorage.v1beta1.SetBucketDefaultRetentionRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -2945,7 +3660,7 @@ impl<'de> serde::Deserialize<'de> for SetBucketWebsiteRequest {
 /// Buckets: creating, reading, listing and deleting them, switching
 /// whether they accept HMAC keys and whether their objects are public,
 /// configuring their static website, and reading and setting their
-/// versioning.
+/// versioning and the default retention of those with object lock.
 #[derive(Clone, Debug)]
 pub struct ObjectStorageClient {
     service: ::origincloud_core::Service,
@@ -3268,6 +3983,79 @@ impl ObjectStorageClient {
             "name",
             &n0,
             "projects/*/regions/*/buckets/*/versioning",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:set"),
+            )
+            .with_body(body)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns the default retention of a bucket with object lock, read from
+    /// the bucket's storage at the time of the call. `mode` is
+    /// `bucket_default_retention::Mode::Unspecified` and `days` and `years` are unset when it has none,
+    /// as for a bucket without object lock. Needs
+    /// `objectstorage.bucket.get_default_retention` on the bucket. A bucket
+    /// that doesn't exist, or was deleted, is refused with `NOT_FOUND`. If the
+    /// bucket's storage can't be asked now, the call is refused with
+    /// `UNAVAILABLE`, to be retried.
+    pub async fn get_bucket_default_retention(
+        &self,
+        mut request: GetBucketDefaultRetentionRequest,
+    ) -> ::core::result::Result<BucketDefaultRetention, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*/defaultRetention",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Sets the default retention of a bucket with object lock, or removes it,
+    /// and returns it as it stands after. Give `mode` and one of `days` and
+    /// `years` to set it, or none of the three to remove it. It replaces the
+    /// one the bucket had. Setting what the bucket has already succeeds and
+    /// changes nothing.
+    ///
+    /// A default retention applies to the object versions written after it was
+    /// set. Versions written before keep the retention they have, or have
+    /// none: changing or removing the default doesn't shorten, extend or lift
+    /// it.
+    ///
+    /// A bucket created without object lock is refused with
+    /// `FAILED_PRECONDITION`: object lock can only be enabled when a bucket is
+    /// created. So is a bucket the platform blocked for abuse (`blocked`). A
+    /// mode without a period, a period without a mode, both `days` and
+    /// `years`, and a period below 1 or above the maximum are refused with
+    /// `BAD_REQUEST`. A bucket that doesn't exist, or was deleted, is refused
+    /// with `NOT_FOUND`. A bucket whose storage is still being set up
+    /// (`bucket::State::Creating`), or whose storage can't be asked now, is refused with
+    /// `UNAVAILABLE`, to be retried. Needs
+    /// `objectstorage.bucket.set_default_retention` on the bucket, a
+    /// permission of its own.
+    pub async fn set_bucket_default_retention(
+        &self,
+        mut request: SetBucketDefaultRetentionRequest,
+    ) -> ::core::result::Result<BucketDefaultRetention, ::origincloud_core::Error> {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["objectstorage"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/buckets/*/defaultRetention",
         )?;
         request.name = n0;
         let body = ::origincloud_core::json_body(&request)?;
