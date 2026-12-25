@@ -53,12 +53,15 @@ pub struct QueryTimeSeriesRequest {
     /// `INVALID_ARGUMENT`. The window has its length divided by the period,
     /// rounded down, periods. The points are this far apart, and each covers
     /// the period that ends at it. A value is collected every 30 seconds, so a
-    /// period under 60 seconds often holds none and has no point. A point is
-    /// the counter's exact change over its period, so a short one loses
+    /// period under 60 seconds often holds none and has no point. A counter's
+    /// point is its exact change over its period, so a short one loses
     /// nothing.
     #[prost(message, optional, tag = "6")]
     pub period: ::core::option::Option<::origincloud_core::protobuf::Duration>,
-    /// How each point is computed.
+    /// How each point is computed. Every metric asked must be read with it, as
+    /// its descriptor's `statistics` say: `query_time_series_request::Statistic::Rate` or `query_time_series_request::Statistic::Increase` on a gauge, or
+    /// `query_time_series_request::Statistic::Mean`, `query_time_series_request::Statistic::Min` or `query_time_series_request::Statistic::Max` on a counter, is refused with `INVALID_ARGUMENT`,
+    /// naming the metric. So a query asks for counters or for gauges, not both.
     #[prost(enumeration = "query_time_series_request::Statistic", tag = "7")]
     pub statistic: i32,
     /// The label values to select, each `{label}={value}`, such as
@@ -81,7 +84,8 @@ pub struct QueryTimeSeriesRequest {
 }
 /// Nested message and enum types in `QueryTimeSeriesRequest`.
 pub mod query_time_series_request {
-    /// How each point is computed from the counter over its period.
+    /// How each point is computed from the metric over its period. `query_time_series_request::Statistic::Rate` and
+    /// `query_time_series_request::Statistic::Increase` read a counter; `query_time_series_request::Statistic::Mean`, `query_time_series_request::Statistic::Min` and `query_time_series_request::Statistic::Max` read a gauge.
     #[derive(
         Clone,
         Copy,
@@ -106,6 +110,13 @@ pub mod query_time_series_request {
         /// extrapolated. A counter that drops started again from zero, and its
         /// new value counts in full.
         Increase = 2,
+        /// The mean of the values collected in the period, such as the average
+        /// CPU credit balance.
+        Mean = 3,
+        /// The lowest value collected in the period.
+        Min = 4,
+        /// The highest value collected in the period.
+        Max = 5,
     }
     impl Statistic {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -117,6 +128,9 @@ pub mod query_time_series_request {
                 Self::Unspecified => "STATISTIC_UNSPECIFIED",
                 Self::Rate => "RATE",
                 Self::Increase => "INCREASE",
+                Self::Mean => "MEAN",
+                Self::Min => "MIN",
+                Self::Max => "MAX",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -125,6 +139,9 @@ pub mod query_time_series_request {
                 "STATISTIC_UNSPECIFIED" => Some(Self::Unspecified),
                 "RATE" => Some(Self::Rate),
                 "INCREASE" => Some(Self::Increase),
+                "MEAN" => Some(Self::Mean),
+                "MIN" => Some(Self::Min),
+                "MAX" => Some(Self::Max),
                 _ => None,
             }
         }
@@ -148,16 +165,16 @@ pub struct TimeSeries {
     /// The resource's full name, as asked.
     #[prost(string, tag = "2")]
     pub resource: ::prost::alloc::string::String,
-    /// The unit the points' values are in, for the statistic asked: the
-    /// metric's descriptor's `unit` under `query_time_series_request::Statistic::Increase`, its `rate_unit` under
-    /// `query_time_series_request::Statistic::Rate`. Under `query_time_series_request::Statistic::Increase` it is `seconds`, `bytes`, `operations`,
-    /// `connections`, `requests` or `byte_seconds`. Under `query_time_series_request::Statistic::Rate` it is
-    /// `bytes/s`, `operations/s`, `connections/s` or `requests/s` for a count
-    /// per second; `bytes` for the average bytes stored; `vcpus` for the
+    /// The unit the points' values are in, for the statistic asked: the metric's
+    /// descriptor's `rate_unit` under `query_time_series_request::Statistic::Rate`, its `unit` under every other. Under
+    /// `query_time_series_request::Statistic::Mean`, `query_time_series_request::Statistic::Min` and `query_time_series_request::Statistic::Max` it is `credits`. Under `query_time_series_request::Statistic::Increase` it is `seconds`,
+    /// `bytes`, `operations`, `connections`, `requests` or `byte_seconds`. Under
+    /// `query_time_series_request::Statistic::Rate` it is `bytes/s`, `operations/s`, `connections/s` or `requests/s` for
+    /// a count per second; `bytes` for the average bytes stored; `vcpus` for the
     /// average number of busy vCPUs; `connections` for the average number of
-    /// connections open at once; `targets` for the average number of healthy
-    /// or unhealthy targets, from 0 to 1 on a single target; or `ratio` for a
-    /// health check's share of the period, from 0 to 1.
+    /// connections open at once; `targets` for the average number of healthy or
+    /// unhealthy targets, from 0 to 1 on a single target; or `ratio` for a health
+    /// check's share of the period, from 0 to 1.
     #[prost(string, tag = "3")]
     pub unit: ::prost::alloc::string::String,
     /// The points, one per period that has values, in time order. Empty when
@@ -199,7 +216,8 @@ pub struct QueryTopTimeSeriesRequest {
     /// The length of each period, in whole seconds, as in QueryTimeSeries.
     #[prost(message, optional, tag = "5")]
     pub period: ::core::option::Option<::origincloud_core::protobuf::Duration>,
-    /// How each point, and each resource's `window_value`, is computed.
+    /// How each point, and each resource's `window_value`, is computed. The
+    /// metric must be read with it, as in QueryTimeSeries.
     #[prost(enumeration = "query_time_series_request::Statistic", tag = "6")]
     pub statistic: i32,
     /// How many resources to return, 1 to 10; 0 means 5. A value outside 0 to
@@ -216,7 +234,8 @@ pub struct QueryTopTimeSeriesResponse {
     #[prost(message, repeated, tag = "1")]
     pub ranked: ::prost::alloc::vec::Vec<RankedTimeSeries>,
     /// The sum over all the project's resources of the metric's kind, not
-    /// only the ranked ones. Its `resource` is the project's full name,
+    /// only the ranked ones, of the statistic asked: under `query_time_series_request::Statistic::Min` the sum of
+    /// each resource's lowest value. Its `resource` is the project's full name,
     /// `//resourcemanager.origincloudapis.eu/projects/{project}`. It has no
     /// points when none of them has values in the window.
     #[prost(message, optional, tag = "2")]
@@ -231,7 +250,8 @@ pub struct RankedTimeSeries {
     #[prost(message, optional, tag = "1")]
     pub series: ::core::option::Option<TimeSeries>,
     /// The metric over the whole window: under `query_time_series_request::Statistic::Rate` the average per-second
-    /// increase over it, under `query_time_series_request::Statistic::Increase` the total increase over it.
+    /// increase over it, under `query_time_series_request::Statistic::Increase` the total increase over it, and under
+    /// `query_time_series_request::Statistic::Mean`, `query_time_series_request::Statistic::Min` or `query_time_series_request::Statistic::Max` the mean, lowest or highest value collected in it.
     #[prost(double, tag = "2")]
     pub window_value: f64,
 }
@@ -276,11 +296,11 @@ pub struct ListMetricDescriptorsResponse {
     #[prost(string, tag = "2")]
     pub next_page_token: ::prost::alloc::string::String,
 }
-/// A metric a project can query: what it counts, in which unit, on which
+/// A metric a project can query: what it measures, in which unit, on which
 /// resource types and with which statistics.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct MetricDescriptor {
-    /// The metric's name, `{service host}/{resource type}/{counter}`, such as
+    /// The metric's name, `{service host}/{resource type}/{measure}`, such as
     /// `network.origincloudapis.eu/network_load_balancer/new_connections`: what
     /// QueryTimeSeries takes in `metrics` and answers in each series' `metric`.
     #[prost(string, tag = "1")]
@@ -288,12 +308,12 @@ pub struct MetricDescriptor {
     /// The metric's name for people, such as `CPU time`.
     #[prost(string, tag = "2")]
     pub display_name: ::prost::alloc::string::String,
-    /// What the metric counts, and how to read it.
+    /// What the metric measures, and how to read it.
     #[prost(string, tag = "3")]
     pub description: ::prost::alloc::string::String,
-    /// The unit of the counter, which a series read with `query_time_series_request::Statistic::Increase` is in:
-    /// `seconds`, `bytes`, `operations`, `connections`, `requests` or
-    /// `byte_seconds`.
+    /// The unit of the metric's values, which a series read with any statistic
+    /// but `query_time_series_request::Statistic::Rate` is in: `seconds`, `bytes`, `operations`, `connections`,
+    /// `requests` or `byte_seconds` for a counter, `credits` for a gauge.
     #[prost(string, tag = "4")]
     pub unit: ::prost::alloc::string::String,
     /// How the metric's values behave over time.
@@ -324,6 +344,7 @@ pub struct MetricDescriptor {
     /// counts: `vcpus`, busy vCPUs; `connections`, connections open at once;
     /// `targets`, healthy or unhealthy targets, from 0 to 1 on a single
     /// target; or `ratio`, a health check's share of the period, from 0 to 1.
+    /// Empty for a gauge, which has no rate.
     #[prost(string, tag = "9")]
     pub rate_unit: ::prost::alloc::string::String,
 }
@@ -349,6 +370,9 @@ pub mod metric_descriptor {
         /// from zero when its resource restarts. A query reads its `query_time_series_request::Statistic::Rate` or its
         /// `query_time_series_request::Statistic::Increase` over each period, never its raw total.
         Counter = 1,
+        /// A level that rises and falls, such as a balance. A query reads its
+        /// `query_time_series_request::Statistic::Mean`, `query_time_series_request::Statistic::Min` or `query_time_series_request::Statistic::Max` over each period.
+        Gauge = 2,
     }
     impl Kind {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -359,6 +383,7 @@ pub mod metric_descriptor {
             match self {
                 Self::Unspecified => "KIND_UNSPECIFIED",
                 Self::Counter => "COUNTER",
+                Self::Gauge => "GAUGE",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -366,6 +391,7 @@ pub mod metric_descriptor {
             match value {
                 "KIND_UNSPECIFIED" => Some(Self::Unspecified),
                 "COUNTER" => Some(Self::Counter),
+                "GAUGE" => Some(Self::Gauge),
                 _ => None,
             }
         }
@@ -1008,6 +1034,7 @@ impl serde::Serialize for metric_descriptor::Kind {
         let variant = match self {
             Self::Unspecified => "KIND_UNSPECIFIED",
             Self::Counter => "COUNTER",
+            Self::Gauge => "GAUGE",
         };
         serializer.serialize_str(variant)
     }
@@ -1018,7 +1045,7 @@ impl<'de> serde::Deserialize<'de> for metric_descriptor::Kind {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["KIND_UNSPECIFIED", "COUNTER"];
+        const FIELDS: &[&str] = &["KIND_UNSPECIFIED", "COUNTER", "GAUGE"];
         struct GeneratedVisitor;
         impl serde::de::Visitor<'_> for GeneratedVisitor {
             type Value = metric_descriptor::Kind;
@@ -1073,6 +1100,7 @@ impl<'de> serde::Deserialize<'de> for metric_descriptor::Kind {
                 match value {
                     "KIND_UNSPECIFIED" => Ok(metric_descriptor::Kind::Unspecified),
                     "COUNTER" => Ok(metric_descriptor::Kind::Counter),
+                    "GAUGE" => Ok(metric_descriptor::Kind::Gauge),
                     _ => Ok(metric_descriptor::Kind::default()),
                 }
             }
@@ -1462,6 +1490,9 @@ impl serde::Serialize for query_time_series_request::Statistic {
             Self::Unspecified => "STATISTIC_UNSPECIFIED",
             Self::Rate => "RATE",
             Self::Increase => "INCREASE",
+            Self::Mean => "MEAN",
+            Self::Min => "MIN",
+            Self::Max => "MAX",
         };
         serializer.serialize_str(variant)
     }
@@ -1472,7 +1503,14 @@ impl<'de> serde::Deserialize<'de> for query_time_series_request::Statistic {
     where
         D: serde::Deserializer<'de>,
     {
-        const FIELDS: &[&str] = &["STATISTIC_UNSPECIFIED", "RATE", "INCREASE"];
+        const FIELDS: &[&str] = &[
+            "STATISTIC_UNSPECIFIED",
+            "RATE",
+            "INCREASE",
+            "MEAN",
+            "MIN",
+            "MAX",
+        ];
         struct GeneratedVisitor;
         impl serde::de::Visitor<'_> for GeneratedVisitor {
             type Value = query_time_series_request::Statistic;
@@ -1534,6 +1572,9 @@ impl<'de> serde::Deserialize<'de> for query_time_series_request::Statistic {
                     }
                     "RATE" => Ok(query_time_series_request::Statistic::Rate),
                     "INCREASE" => Ok(query_time_series_request::Statistic::Increase),
+                    "MEAN" => Ok(query_time_series_request::Statistic::Mean),
+                    "MIN" => Ok(query_time_series_request::Statistic::Min),
+                    "MAX" => Ok(query_time_series_request::Statistic::Max),
                     _ => Ok(query_time_series_request::Statistic::default()),
                 }
             }
@@ -2310,25 +2351,28 @@ impl<'de> serde::Deserialize<'de> for TimeSeries {
 }
 /// Calls `MetricService`.
 ///
-/// The metrics the platform collects for a project's compute instances,
-/// health checks, volumes, network interfaces, network load balancers and
-/// Object Storage buckets, and the list of them: CPU time, a health check's
-/// history, network traffic, volume reads and writes, a load balancer's
-/// connections, bytes and targets' health, and a bucket's requests, traffic
-/// and stored bytes.
+/// The metrics the platform collects for a project's compute instances, health
+/// checks, volumes, network interfaces, network load balancers and Object
+/// Storage buckets, and the list of them: CPU time, a health check's history, a
+/// burst instance's CPU credits, network traffic, volume reads and writes, a
+/// load balancer's connections, bytes and targets' health, and a bucket's
+/// requests, traffic and stored bytes.
 ///
-/// A metric is named `{service host}/{resource type}/{counter}`, such as
+/// A metric is named `{service host}/{resource type}/{measure}`, such as
 /// `network.origincloudapis.eu/network_load_balancer/new_connections`: the
 /// host of the service that owns the resource the metric describes, that
-/// resource's kind in snake_case, and what is counted. Every metric is a
-/// counter, a running total that grows while the instance runs. A query
-/// never returns the raw total: for each period of the window it asks for,
-/// it returns the counter's average per-second increase over the period
-/// (`query_time_series_request::Statistic::Rate`) or its total increase (`query_time_series_request::Statistic::Increase`), and each series names the
-/// unit its values are in for the statistic asked, such as `bytes/s` under
-/// `query_time_series_request::Statistic::Rate` and `bytes` under `query_time_series_request::Statistic::Increase`. The platform collects a value
-/// for each counter every 30 seconds while the instance runs, and keeps the
-/// values for 90 days. A volume or a network interface is measured through
+/// resource's kind in snake_case, and what is measured. A metric is a counter
+/// or a gauge. A counter is a running total that grows while the instance
+/// runs. A query never returns the raw total: for each period of the window
+/// it asks for, it returns the counter's average per-second increase over the
+/// period (`query_time_series_request::Statistic::Rate`) or its total increase (`query_time_series_request::Statistic::Increase`). A gauge is a level
+/// that rises and falls, such as a burst instance's CPU credit balance: a
+/// query returns the mean (`query_time_series_request::Statistic::Mean`), the lowest (`query_time_series_request::Statistic::Min`) or the highest (`query_time_series_request::Statistic::Max`)
+/// of the values collected in each period. Each series names the unit its
+/// values are in for the statistic asked, such as `bytes/s` under `query_time_series_request::Statistic::Rate` and
+/// `bytes` under `query_time_series_request::Statistic::Increase`. The platform collects a value for each metric
+/// every 30 seconds while the instance runs, and keeps the values for 90
+/// days. A volume or a network interface is measured through
 /// the instance it is attached to, so it has values only while attached to a
 /// running instance.
 ///
@@ -2415,13 +2459,14 @@ impl MetricClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Returns a project's busiest resources of one kind for a metric, each
-    /// with its time series, and the project's total, such as the 5 instances
-    /// that used the most CPU time and the CPU time of all its instances. The
-    /// resources are ranked by the metric's increase over the whole window,
-    /// highest first. The kinds are compute instances, network interfaces and
-    /// volumes: the metric's kind. Needs `observability.metric.get` on the
-    /// project; holding it on some of the project's resources isn't enough.
+    /// Returns a project's busiest resources of one kind for a metric, each with
+    /// its time series, and the project's total, such as the 5 instances that used
+    /// the most CPU time and the CPU time of all its instances. The resources are
+    /// ranked by the metric over the whole window, a counter by its increase and a
+    /// gauge by the statistic asked, highest first. The kinds are compute
+    /// instances, network interfaces and volumes: the metric's kind. Needs
+    /// `observability.metric.get` on the project; holding it on some of the
+    /// project's resources isn't enough.
     ///
     /// Only the series that name their resource by its full name are read: the
     /// values collected before resources were named that way aren't ranked or
