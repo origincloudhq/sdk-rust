@@ -21,9 +21,13 @@ pub struct InstanceType {
     /// The hardware kind, such as `gp1`.
     #[prost(string, tag = "3")]
     pub kind: ::prost::alloc::string::String,
-    /// How its vCPUs are allocated, such as `core`: dedicated and guaranteed.
-    #[prost(string, tag = "4")]
-    pub cpu_allocation_mode: ::prost::alloc::string::String,
+    /// How the type's vCPUs are allocated. `instance_type::CpuAllocationMode::Dedicated`: every vCPU is the
+    /// instance's own, to use fully all the time. `instance_type::CpuAllocationMode::Burst`: the instance is
+    /// guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully
+    /// while it has CPU credits. One credit is one vCPU used fully for one
+    /// minute; without any left the instance is held to its baseline.
+    #[prost(enumeration = "instance_type::CpuAllocationMode", tag = "4")]
+    pub cpu_allocation_mode: i32,
     /// The vCPUs an instance of the type has.
     #[prost(int32, tag = "5")]
     pub vcpu: i32,
@@ -45,6 +49,77 @@ pub struct InstanceType {
     /// of the type keep running.
     #[prost(bool, tag = "9")]
     pub available: bool,
+    /// The share of each vCPU, in percent, that an instance of the type may use
+    /// on average: using exactly this much spends CPU credits as fast as it
+    /// earns them. Unset for a `instance_type::CpuAllocationMode::Dedicated` type.
+    #[prost(int32, optional, tag = "10")]
+    pub baseline_cpu_percent: ::core::option::Option<i32>,
+    /// The CPU credits an instance of the type earns per hour, for all its
+    /// vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a
+    /// `instance_type::CpuAllocationMode::Dedicated` type.
+    #[prost(string, optional, tag = "11")]
+    pub cpu_credits_per_hour: ::core::option::Option<::prost::alloc::string::String>,
+    /// The most CPU credits an instance of the type can hold, as a decimal
+    /// string; at the limit it earns no more until it spends some. Unset for a
+    /// `instance_type::CpuAllocationMode::Dedicated` type.
+    #[prost(string, optional, tag = "12")]
+    pub max_cpu_credits: ::core::option::Option<::prost::alloc::string::String>,
+    /// The CPU credits an instance of the type begins with each time it is
+    /// started, at its launch or after a stop, as a decimal string. Unset for a
+    /// `instance_type::CpuAllocationMode::Dedicated` type.
+    #[prost(string, optional, tag = "13")]
+    pub launch_cpu_credits: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// Nested message and enum types in `InstanceType`.
+pub mod instance_type {
+    /// How a type's vCPUs are allocated.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum CpuAllocationMode {
+        /// Not set.
+        Unspecified = 0,
+        /// Every vCPU is the instance's own: it can use all of them fully, all
+        /// the time.
+        Dedicated = 1,
+        /// The vCPUs are shared: the instance is guaranteed
+        /// `baseline_cpu_percent` of each, and can use them fully while it has
+        /// CPU credits. One credit is one vCPU used fully for one minute. The
+        /// instance earns credits all the time and spends them by using CPU;
+        /// without any left it is held to its baseline.
+        Burst = 2,
+    }
+    impl CpuAllocationMode {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "CPU_ALLOCATION_MODE_UNSPECIFIED",
+                Self::Dedicated => "DEDICATED",
+                Self::Burst => "BURST",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "CPU_ALLOCATION_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+                "DEDICATED" => Some(Self::Dedicated),
+                "BURST" => Some(Self::Burst),
+                _ => None,
+            }
+        }
+    }
 }
 /// A stable name for the current public image of an operating system
 /// release.
@@ -9983,7 +10058,7 @@ impl serde::Serialize for InstanceType {
         if !self.kind.is_empty() {
             len += 1;
         }
-        if !self.cpu_allocation_mode.is_empty() {
+        if self.cpu_allocation_mode != 0 {
             len += 1;
         }
         if self.vcpu != 0 {
@@ -10001,6 +10076,18 @@ impl serde::Serialize for InstanceType {
         if self.available {
             len += 1;
         }
+        if self.baseline_cpu_percent.is_some() {
+            len += 1;
+        }
+        if self.cpu_credits_per_hour.is_some() {
+            len += 1;
+        }
+        if self.max_cpu_credits.is_some() {
+            len += 1;
+        }
+        if self.launch_cpu_credits.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.InstanceType", len)?;
         if !self.name.is_empty() {
@@ -10012,8 +10099,12 @@ impl serde::Serialize for InstanceType {
         if !self.kind.is_empty() {
             struct_ser.serialize_field("kind", &self.kind)?;
         }
-        if !self.cpu_allocation_mode.is_empty() {
-            struct_ser.serialize_field("cpuAllocationMode", &self.cpu_allocation_mode)?;
+        if self.cpu_allocation_mode != 0 {
+            let v = instance_type::CpuAllocationMode::try_from(self.cpu_allocation_mode)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.cpu_allocation_mode),
+                ))?;
+            struct_ser.serialize_field("cpuAllocationMode", &v)?;
         }
         if self.vcpu != 0 {
             struct_ser.serialize_field("vcpu", &self.vcpu)?;
@@ -10034,6 +10125,18 @@ impl serde::Serialize for InstanceType {
         }
         if self.available {
             struct_ser.serialize_field("available", &self.available)?;
+        }
+        if let Some(v) = self.baseline_cpu_percent.as_ref() {
+            struct_ser.serialize_field("baselineCpuPercent", v)?;
+        }
+        if let Some(v) = self.cpu_credits_per_hour.as_ref() {
+            struct_ser.serialize_field("cpuCreditsPerHour", v)?;
+        }
+        if let Some(v) = self.max_cpu_credits.as_ref() {
+            struct_ser.serialize_field("maxCpuCredits", v)?;
+        }
+        if let Some(v) = self.launch_cpu_credits.as_ref() {
+            struct_ser.serialize_field("launchCpuCredits", v)?;
         }
         struct_ser.end()
     }
@@ -10059,6 +10162,14 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             "storage_burst_bandwidth_mbit",
             "storageBurstBandwidthMbit",
             "available",
+            "baseline_cpu_percent",
+            "baselineCpuPercent",
+            "cpu_credits_per_hour",
+            "cpuCreditsPerHour",
+            "max_cpu_credits",
+            "maxCpuCredits",
+            "launch_cpu_credits",
+            "launchCpuCredits",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -10071,6 +10182,10 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             StorageBandwidthMbit,
             StorageBurstBandwidthMbit,
             Available,
+            BaselineCpuPercent,
+            CpuCreditsPerHour,
+            MaxCpuCredits,
+            LaunchCpuCredits,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -10116,6 +10231,18 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                                 Ok(GeneratedField::StorageBurstBandwidthMbit)
                             }
                             "available" => Ok(GeneratedField::Available),
+                            "baselineCpuPercent" | "baseline_cpu_percent" => {
+                                Ok(GeneratedField::BaselineCpuPercent)
+                            }
+                            "cpuCreditsPerHour" | "cpu_credits_per_hour" => {
+                                Ok(GeneratedField::CpuCreditsPerHour)
+                            }
+                            "maxCpuCredits" | "max_cpu_credits" => {
+                                Ok(GeneratedField::MaxCpuCredits)
+                            }
+                            "launchCpuCredits" | "launch_cpu_credits" => {
+                                Ok(GeneratedField::LaunchCpuCredits)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -10148,6 +10275,10 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                 let mut storage_bandwidth_mbit__ = None;
                 let mut storage_burst_bandwidth_mbit__ = None;
                 let mut available__ = None;
+                let mut baseline_cpu_percent__ = None;
+                let mut cpu_credits_per_hour__ = None;
+                let mut max_cpu_credits__ = None;
+                let mut launch_cpu_credits__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -10176,7 +10307,10 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                                     serde::de::Error::duplicate_field("cpuAllocationMode"),
                                 );
                             }
-                            cpu_allocation_mode__ = Some(map_.next_value()?);
+                            cpu_allocation_mode__ = Some(
+                                map_.next_value::<instance_type::CpuAllocationMode>()?
+                                    as i32,
+                            );
                         }
                         GeneratedField::Vcpu => {
                             if vcpu__.is_some() {
@@ -10230,6 +10364,44 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                             }
                             available__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::BaselineCpuPercent => {
+                            if baseline_cpu_percent__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("baselineCpuPercent"),
+                                );
+                            }
+                            baseline_cpu_percent__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::CpuCreditsPerHour => {
+                            if cpu_credits_per_hour__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("cpuCreditsPerHour"),
+                                );
+                            }
+                            cpu_credits_per_hour__ = map_.next_value()?;
+                        }
+                        GeneratedField::MaxCpuCredits => {
+                            if max_cpu_credits__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxCpuCredits"),
+                                );
+                            }
+                            max_cpu_credits__ = map_.next_value()?;
+                        }
+                        GeneratedField::LaunchCpuCredits => {
+                            if launch_cpu_credits__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("launchCpuCredits"),
+                                );
+                            }
+                            launch_cpu_credits__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -10246,6 +10418,10 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                     storage_burst_bandwidth_mbit: storage_burst_bandwidth_mbit__
                         .unwrap_or_default(),
                     available: available__.unwrap_or_default(),
+                    baseline_cpu_percent: baseline_cpu_percent__,
+                    cpu_credits_per_hour: cpu_credits_per_hour__,
+                    max_cpu_credits: max_cpu_credits__,
+                    launch_cpu_credits: launch_cpu_credits__,
                 })
             }
         }
@@ -10255,6 +10431,99 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for instance_type::CpuAllocationMode {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "CPU_ALLOCATION_MODE_UNSPECIFIED",
+            Self::Dedicated => "DEDICATED",
+            Self::Burst => "BURST",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for instance_type::CpuAllocationMode {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "CPU_ALLOCATION_MODE_UNSPECIFIED",
+            "DEDICATED",
+            "BURST",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = instance_type::CpuAllocationMode;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                instance_type::CpuAllocationMode::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                instance_type::CpuAllocationMode::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "CPU_ALLOCATION_MODE_UNSPECIFIED" => {
+                        Ok(instance_type::CpuAllocationMode::Unspecified)
+                    }
+                    "DEDICATED" => Ok(instance_type::CpuAllocationMode::Dedicated),
+                    "BURST" => Ok(instance_type::CpuAllocationMode::Burst),
+                    _ => Ok(instance_type::CpuAllocationMode::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for InstanceUserData {
