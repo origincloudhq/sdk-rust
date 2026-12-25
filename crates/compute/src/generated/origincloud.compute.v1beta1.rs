@@ -69,6 +69,16 @@ pub struct InstanceType {
     /// `instance_type::CpuAllocationMode::Dedicated` type.
     #[prost(string, optional, tag = "13")]
     pub launch_cpu_credits: ::core::option::Option<::prost::alloc::string::String>,
+    /// The most an instance of the type sends, and the most it receives, across
+    /// all its network interfaces together, in megabits per second, whether the
+    /// traffic stays in its VPC or not. Unset when the type states no limit.
+    #[prost(int32, optional, tag = "14")]
+    pub network_bandwidth_mbit: ::core::option::Option<i32>,
+    /// The rate an instance of the type can burst to above
+    /// `network_bandwidth_mbit`, in megabits per second. Unset when it can't
+    /// burst.
+    #[prost(int32, optional, tag = "15")]
+    pub network_burst_bandwidth_mbit: ::core::option::Option<i32>,
 }
 /// Nested message and enum types in `InstanceType`.
 pub mod instance_type {
@@ -10088,6 +10098,12 @@ impl serde::Serialize for InstanceType {
         if self.launch_cpu_credits.is_some() {
             len += 1;
         }
+        if self.network_bandwidth_mbit.is_some() {
+            len += 1;
+        }
+        if self.network_burst_bandwidth_mbit.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.InstanceType", len)?;
         if !self.name.is_empty() {
@@ -10138,6 +10154,12 @@ impl serde::Serialize for InstanceType {
         if let Some(v) = self.launch_cpu_credits.as_ref() {
             struct_ser.serialize_field("launchCpuCredits", v)?;
         }
+        if let Some(v) = self.network_bandwidth_mbit.as_ref() {
+            struct_ser.serialize_field("networkBandwidthMbit", v)?;
+        }
+        if let Some(v) = self.network_burst_bandwidth_mbit.as_ref() {
+            struct_ser.serialize_field("networkBurstBandwidthMbit", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -10170,6 +10192,10 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             "maxCpuCredits",
             "launch_cpu_credits",
             "launchCpuCredits",
+            "network_bandwidth_mbit",
+            "networkBandwidthMbit",
+            "network_burst_bandwidth_mbit",
+            "networkBurstBandwidthMbit",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -10186,6 +10212,8 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             CpuCreditsPerHour,
             MaxCpuCredits,
             LaunchCpuCredits,
+            NetworkBandwidthMbit,
+            NetworkBurstBandwidthMbit,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -10243,6 +10271,13 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                             "launchCpuCredits" | "launch_cpu_credits" => {
                                 Ok(GeneratedField::LaunchCpuCredits)
                             }
+                            "networkBandwidthMbit" | "network_bandwidth_mbit" => {
+                                Ok(GeneratedField::NetworkBandwidthMbit)
+                            }
+                            "networkBurstBandwidthMbit"
+                            | "network_burst_bandwidth_mbit" => {
+                                Ok(GeneratedField::NetworkBurstBandwidthMbit)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -10279,6 +10314,8 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                 let mut cpu_credits_per_hour__ = None;
                 let mut max_cpu_credits__ = None;
                 let mut launch_cpu_credits__ = None;
+                let mut network_bandwidth_mbit__ = None;
+                let mut network_burst_bandwidth_mbit__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -10402,6 +10439,36 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                             }
                             launch_cpu_credits__ = map_.next_value()?;
                         }
+                        GeneratedField::NetworkBandwidthMbit => {
+                            if network_bandwidth_mbit__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("networkBandwidthMbit"),
+                                );
+                            }
+                            network_bandwidth_mbit__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::NetworkBurstBandwidthMbit => {
+                            if network_burst_bandwidth_mbit__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "networkBurstBandwidthMbit",
+                                    ),
+                                );
+                            }
+                            network_burst_bandwidth_mbit__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -10422,6 +10489,8 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                     cpu_credits_per_hour: cpu_credits_per_hour__,
                     max_cpu_credits: max_cpu_credits__,
                     launch_cpu_credits: launch_cpu_credits__,
+                    network_bandwidth_mbit: network_bandwidth_mbit__,
+                    network_burst_bandwidth_mbit: network_burst_bandwidth_mbit__,
                 })
             }
         }
