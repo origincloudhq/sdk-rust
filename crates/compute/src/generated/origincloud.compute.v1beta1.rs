@@ -1372,6 +1372,13 @@ pub struct LaunchTemplateData {
     /// template, a launch's own block replaces the version's whole.
     #[prost(message, optional, tag = "14")]
     pub image_config: ::core::option::Option<::origincloud_core::protobuf::Struct>,
+    /// Whether interactive access to the instance's serial console is
+    /// allowed, as `Instance.serial_console_enabled` describes it.
+    /// Interactive access isn't available yet. False when left unset. With a
+    /// launch template, a launch that sets it, true or false, replaces the
+    /// version's.
+    #[prost(bool, optional, tag = "15")]
+    pub serial_console_enabled: ::core::option::Option<bool>,
 }
 /// A disk on the machine an instance runs on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1605,7 +1612,8 @@ pub struct Instance {
     #[prost(enumeration = "ShutdownBehavior", tag = "20")]
     pub shutdown_behavior: i32,
     /// The instance's version, which changes whenever its state, state
-    /// reason, type, tags, service account or shutdown behavior does. Given
+    /// reason, type, tags, service account, shutdown behavior or serial
+    /// console switch does. Given
     /// to UpdateInstance, the update is refused with `CONFLICT` unless the
     /// instance is still this version: read it again and retry with the
     /// current one. Left empty, the update applies to whatever version the
@@ -1632,6 +1640,14 @@ pub struct Instance {
     /// instance launched without a block.
     #[prost(int32, tag = "24")]
     pub image_config_schema_version: i32,
+    /// Whether interactive access to the instance's serial console is
+    /// allowed: a second lock beside the permission to connect, off until it
+    /// is switched on for the instance. Interactive access isn't available
+    /// yet; until it is, this changes nothing but the instance's record.
+    /// Changeable at any time before the instance is terminated, also while
+    /// it runs, with no restart. False when left unset at launch.
+    #[prost(bool, tag = "25")]
+    pub serial_console_enabled: bool,
 }
 /// Nested message and enum types in `Instance`.
 pub mod instance {
@@ -2052,7 +2068,8 @@ pub struct LaunchInstanceRequest {
     /// clear one. `image` or `image_family` replaces both of the version's,
     /// `size_gib` and `storage_class` of `boot_volume` each replace the
     /// version's own, and `tags`, `network_interfaces` and `local_disks`
-    /// replace the version's whole.
+    /// replace the version's whole. `serial_console_enabled` is the one field
+    /// an override can clear: set to false, it replaces the version's true.
     #[prost(message, optional, tag = "2")]
     pub launch_template_data: ::core::option::Option<LaunchTemplateData>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -2079,9 +2096,10 @@ pub struct UpdateInstanceRequest {
     #[prost(message, optional, tag = "1")]
     pub instance: ::core::option::Option<Instance>,
     /// The fields to change: any of `instance_type`, `tags`,
-    /// `service_account` and `shutdown_behavior`. `*` is all four, so an empty
-    /// `service_account` under it removes the instance's, and an unspecified
-    /// `shutdown_behavior` is `ShutdownBehavior::Stop`.
+    /// `service_account`, `shutdown_behavior` and `serial_console_enabled`.
+    /// `*` is all five, so an empty `service_account` under it removes the
+    /// instance's, an unspecified `shutdown_behavior` is `ShutdownBehavior::Stop`, and an unset
+    /// `serial_console_enabled` switches it off.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
     /// A UUID; a repeat with the same id returns the first request's
@@ -8573,6 +8591,9 @@ impl serde::Serialize for Instance {
         if self.image_config_schema_version != 0 {
             len += 1;
         }
+        if self.serial_console_enabled {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Instance", len)?;
         if !self.name.is_empty() {
@@ -8656,6 +8677,10 @@ impl serde::Serialize for Instance {
                     &self.image_config_schema_version,
                 )?;
         }
+        if self.serial_console_enabled {
+            struct_ser
+                .serialize_field("serialConsoleEnabled", &self.serial_console_enabled)?;
+        }
         struct_ser.end()
     }
 }
@@ -8705,6 +8730,8 @@ impl<'de> serde::Deserialize<'de> for Instance {
             "imageConfig",
             "image_config_schema_version",
             "imageConfigSchemaVersion",
+            "serial_console_enabled",
+            "serialConsoleEnabled",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -8731,6 +8758,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             PlacementGroup,
             ImageConfig,
             ImageConfigSchemaVersion,
+            SerialConsoleEnabled,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -8810,6 +8838,9 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             | "image_config_schema_version" => {
                                 Ok(GeneratedField::ImageConfigSchemaVersion)
                             }
+                            "serialConsoleEnabled" | "serial_console_enabled" => {
+                                Ok(GeneratedField::SerialConsoleEnabled)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -8853,6 +8884,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                 let mut placement_group__ = None;
                 let mut image_config__ = None;
                 let mut image_config_schema_version__ = None;
+                let mut serial_console_enabled__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -9025,6 +9057,14 @@ impl<'de> serde::Deserialize<'de> for Instance {
                                     .0,
                             );
                         }
+                        GeneratedField::SerialConsoleEnabled => {
+                            if serial_console_enabled__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("serialConsoleEnabled"),
+                                );
+                            }
+                            serial_console_enabled__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -9055,6 +9095,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                     image_config: image_config__,
                     image_config_schema_version: image_config_schema_version__
                         .unwrap_or_default(),
+                    serial_console_enabled: serial_console_enabled__.unwrap_or_default(),
                 })
             }
         }
@@ -12153,6 +12194,9 @@ impl serde::Serialize for LaunchTemplateData {
         if self.image_config.is_some() {
             len += 1;
         }
+        if self.serial_console_enabled.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.LaunchTemplateData", len)?;
         if !self.instance_type.is_empty() {
@@ -12207,6 +12251,9 @@ impl serde::Serialize for LaunchTemplateData {
         if let Some(v) = self.image_config.as_ref() {
             struct_ser.serialize_field("imageConfig", v)?;
         }
+        if let Some(v) = self.serial_console_enabled.as_ref() {
+            struct_ser.serialize_field("serialConsoleEnabled", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -12243,6 +12290,8 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             "placementGroup",
             "image_config",
             "imageConfig",
+            "serial_console_enabled",
+            "serialConsoleEnabled",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -12260,6 +12309,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
             UserData,
             PlacementGroup,
             ImageConfig,
+            SerialConsoleEnabled,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -12319,6 +12369,9 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                             "imageConfig" | "image_config" => {
                                 Ok(GeneratedField::ImageConfig)
                             }
+                            "serialConsoleEnabled" | "serial_console_enabled" => {
+                                Ok(GeneratedField::SerialConsoleEnabled)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -12357,6 +12410,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                 let mut user_data__ = None;
                 let mut placement_group__ = None;
                 let mut image_config__ = None;
+                let mut serial_console_enabled__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::InstanceType => {
@@ -12465,6 +12519,14 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                             }
                             image_config__ = map_.next_value()?;
                         }
+                        GeneratedField::SerialConsoleEnabled => {
+                            if serial_console_enabled__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("serialConsoleEnabled"),
+                                );
+                            }
+                            serial_console_enabled__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -12485,6 +12547,7 @@ impl<'de> serde::Deserialize<'de> for LaunchTemplateData {
                     user_data: user_data__.unwrap_or_default(),
                     placement_group: placement_group__.unwrap_or_default(),
                     image_config: image_config__,
+                    serial_console_enabled: serial_console_enabled__,
                 })
             }
         }
@@ -20107,7 +20170,8 @@ impl InstanceClient {
             ),
         )
     }
-    /// Changes an instance's type, tags or service account. A new
+    /// Changes an instance's type, tags, service account, shutdown behavior
+    /// or serial console switch. A new
     /// `instance_type` needs the
     /// instance `instance::State::Stopped`, and is refused with `FAILED_PRECONDITION`
     /// otherwise; it takes effect at the next start. A larger type is checked
