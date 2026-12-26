@@ -44,9 +44,10 @@ pub struct InstanceType {
     /// can't burst.
     #[prost(int32, tag = "8")]
     pub storage_burst_bandwidth_mbit: i32,
-    /// Whether an instance can be launched as, or changed to, the type now. A
-    /// type listed but not available is no longer offered; instances already
-    /// of the type keep running.
+    /// Whether an instance can be launched as, or changed to, the type now.
+    /// False only for a retired type, which `ListInstanceTypes` leaves out and
+    /// `GetInstanceType` still returns; instances already of the type keep
+    /// running.
     #[prost(bool, tag = "9")]
     pub available: bool,
     /// The share of each vCPU, in percent, that an instance of the type may use
@@ -555,7 +556,7 @@ pub struct ListInstanceTypesRequest {}
 /// The response for ListInstanceTypes.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListInstanceTypesResponse {
-    /// Every instance type, by kind, then by size.
+    /// The instance types on sale, by kind, then by size.
     #[prost(message, repeated, tag = "1")]
     pub instance_types: ::prost::alloc::vec::Vec<InstanceType>,
 }
@@ -19514,9 +19515,9 @@ impl<'de> serde::Deserialize<'de> for volume_attachment::State {
 }
 /// Calls `InstanceTypeService`.
 ///
-/// The catalog of instance types: every size the platform publishes, each
-/// saying whether an instance can be launched as it right now. Not scoped to
-/// an organisation or a project; no permission is needed.
+/// The catalog of instance types: the sizes an instance can be launched as,
+/// and, by name, the retired ones instances launched as them still carry.
+/// Not scoped to an organisation or a project; no permission is needed.
 #[derive(Clone, Debug)]
 pub struct InstanceTypeClient {
     service: ::origincloud_core::Service,
@@ -19538,7 +19539,9 @@ impl InstanceTypeClient {
             service: self.service.with_options(options),
         }
     }
-    /// Returns an instance type.
+    /// Returns an instance type by name, a retired one too, with `available`
+    /// false: an instance launched as a type that has since been retired
+    /// resolves its size here.
     pub async fn get_instance_type(
         &self,
         mut request: GetInstanceTypeRequest,
@@ -19555,9 +19558,8 @@ impl InstanceTypeClient {
             .idempotent();
         self.service.call(call).await
     }
-    /// Lists every instance type, including those no longer offered, which
-    /// instances launched as them still report: check `available` before
-    /// launching as one.
+    /// Lists the instance types an instance can be launched as now. A retired
+    /// type is left out; reach it by name with `GetInstanceType`.
     pub async fn list_instance_types(
         &self,
         request: ListInstanceTypesRequest,
