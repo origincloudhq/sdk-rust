@@ -1348,11 +1348,10 @@ pub struct LaunchTemplateData {
     /// the instance into,
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`,
     /// in the launch's zone: a launch in another zone is refused. With a
-    /// `placement_group::Strategy::SpreadHosts` group, the instance is placed on a host that holds no
-    /// other instance of the group, and the launch is refused with
-    /// `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so
-    /// a group holds at most as many running instances as the zone has hosts
-    /// for the instance type. Empty for an instance in none.
+    /// `placement_group::Strategy::SpreadHosts` group, the instance is placed, among the hosts with room
+    /// for it, on one holding the fewest other instances of the group: beside
+    /// another only when every host without one is full. The group never causes
+    /// the launch to be refused. Empty for an instance in none.
     #[prost(string, tag = "13")]
     pub placement_group: ::prost::alloc::string::String,
     /// The configuration the image family's schema asks for, as a JSON object:
@@ -1616,10 +1615,9 @@ pub struct Instance {
     /// The full name of the placement group the instance was launched into,
     /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`:
     /// one of the instance's project, in the instance's zone. Empty for an
-    /// instance in none. A `placement_group::Strategy::SpreadHosts` group's instances never share a host
-    /// while they hold one: a launch that can't be placed on a host without
-    /// another of the group's instances is refused with `RESOURCE_EXHAUSTED`,
-    /// never placed anyway. Fixed at launch.
+    /// instance in none. A `placement_group::Strategy::SpreadHosts` group's instances share a host only
+    /// when no host holding fewer of them had room at the placement: the group
+    /// never causes one to be refused. Fixed at launch.
     #[prost(string, tag = "22")]
     pub placement_group: ::prost::alloc::string::String,
     /// The configuration the image family's schema asks for, as a JSON object,
@@ -2318,9 +2316,10 @@ pub mod placement_group {
     pub enum Strategy {
         /// Not set. A create that leaves the strategy unset is refused.
         Unspecified = 0,
-        /// No two instances of the group on the same host. A launch that can't
-        /// be placed on a host holding no instance of the group is refused, never
-        /// placed anyway.
+        /// The group's instances on different hosts wherever one has room. Each
+        /// is placed, among the hosts with room for it, on one holding the fewest
+        /// other instances of the group: none where possible, beside another only
+        /// when every host without one is full.
         SpreadHosts = 1,
     }
     impl Strategy {
@@ -20827,9 +20826,10 @@ impl LaunchTemplateClient {
 /// Calls `PlacementGroupService`.
 ///
 /// Placement groups: instances of a project in one zone that the scheduler
-/// places by the group's strategy. With `placement_group::Strategy::SpreadHosts`, no two instances of
-/// a group run on the same host, so a host failure takes at most one of
-/// them.
+/// places by the group's strategy. With `placement_group::Strategy::SpreadHosts`, a group's
+/// instances run on different hosts wherever hosts have room, so that a host
+/// failure takes as few of them as possible. A group is a preference: it
+/// never causes a launch or a start to be refused.
 #[derive(Clone, Debug)]
 pub struct PlacementGroupClient {
     service: ::origincloud_core::Service,
