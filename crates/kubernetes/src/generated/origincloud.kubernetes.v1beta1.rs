@@ -309,7 +309,8 @@ pub struct NodePool {
     /// Why the node pool is `node_pool::State::Failed`. While it is `node_pool::State::Provisioning` or `node_pool::State::Updating`,
     /// how many of its nodes aren't registered in the cluster yet, when any
     /// aren't, and during an upgrade how many run the new version, or the node
-    /// and the cause that pause it. Empty otherwise.
+    /// and the cause that pause it. While its nodes can't be launched, the
+    /// cause and when it is tried again. Empty otherwise.
     #[prost(string, tag = "11")]
     pub state_reason: ::prost::alloc::string::String,
     /// Labels of your own, at most 50. The `origin:name` tag is the name the
@@ -369,14 +370,15 @@ pub mod node_pool {
         Running = 2,
         /// Nodes are being added, removed, labelled or upgraded; the nodes it
         /// keeps go on running workloads. `state_reason` says how many aren't
-        /// registered in the cluster yet, how far an upgrade is, or why it is
-        /// paused.
+        /// registered in the cluster yet, how far an upgrade is, why it is
+        /// paused, or why no node can be launched and when it is tried again.
         Updating = 3,
         /// Being deleted.
         Deleting = 4,
-        /// Its nodes couldn't be launched or removed, or 3 in a row didn't join
-        /// the cluster within 20 minutes of their launch; `state_reason` says why.
-        /// It can be deleted again.
+        /// Its first nodes couldn't be launched, its nodes couldn't be removed,
+        /// 3 in a row didn't join the cluster within 20 minutes of their launch,
+        /// or the Kubernetes service agent lacks a role binding it needs;
+        /// `state_reason` says why. It can be deleted again.
         Failed = 5,
     }
     impl State {
@@ -4269,6 +4271,13 @@ impl NodePoolClient {
     /// The node pool is `node_pool::State::Updating` while its nodes are added, removed, labelled
     /// or upgraded; the operation is done once it is `node_pool::State::Running` again, with every
     /// node registered in the cluster, or failed once it is `node_pool::State::Failed`.
+    ///
+    /// When a node can't be launched, for a quota or for missing capacity, or a
+    /// new one fails, the operation fails with `FAILED_PRECONDITION`. The node
+    /// pool stays `node_pool::State::Updating` and keeps its nodes, `state_reason` names the
+    /// cause, and the launch is tried again after a minute, then after longer
+    /// each time, up to 15 minutes. Lower `node_count` to the nodes it has to
+    /// stop asking for more.
     ///
     /// A new `kubernetes_version` upgrades the nodes one by one: a node of the
     /// new version is launched beyond the node count, and once it is ready in
