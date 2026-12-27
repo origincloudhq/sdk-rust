@@ -358,12 +358,17 @@ pub struct NodePool {
     /// outside them to the nearest of them, which launches or removes nodes.
     /// Turning it off, by an update whose mask names `autoscaling` without a
     /// value for it, keeps the count as it is.
+    ///
+    /// An update replaces it whole: name every value you want to keep, as one
+    /// left out goes back to its default. Changing only when a node is removed
+    /// changes no node by itself.
     #[prost(message, optional, tag = "16")]
     pub autoscaling: ::core::option::Option<node_pool::Autoscaling>,
 }
 /// Nested message and enum types in `NodePool`.
 pub mod node_pool {
-    /// The bounds the cluster autoscaler keeps a node pool's node count within.
+    /// The bounds the cluster autoscaler keeps a node pool's node count within,
+    /// and when it removes a node.
     #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
     pub struct Autoscaling {
         /// The fewest nodes the pool keeps, 0 or more.
@@ -372,6 +377,19 @@ pub mod node_pool {
         /// The most nodes the pool keeps, at least `min_node_count`.
         #[prost(int32, tag = "2")]
         pub max_node_count: i32,
+        /// How long a node must be unneeded before the autoscaler removes it, in
+        /// whole seconds from 1 minute to 24 hours. 10 minutes when not set.
+        /// Another value is refused with `BAD_REQUEST`.
+        #[prost(message, optional, tag = "3")]
+        pub scale_down_unneeded_duration: ::core::option::Option<
+            ::origincloud_core::protobuf::Duration,
+        >,
+        /// How little a node must be used to count as unneeded, in percent of its
+        /// allocatable CPU and memory, 1 to 100: the Pods on it request less than
+        /// this of each. 50 when not set. Another value is refused with
+        /// `BAD_REQUEST`.
+        #[prost(int32, optional, tag = "4")]
+        pub scale_down_utilization_threshold_percent: ::core::option::Option<i32>,
     }
     /// Where the node pool is in its lifecycle.
     #[derive(
@@ -3292,6 +3310,12 @@ impl serde::Serialize for node_pool::Autoscaling {
         if self.max_node_count != 0 {
             len += 1;
         }
+        if self.scale_down_unneeded_duration.is_some() {
+            len += 1;
+        }
+        if self.scale_down_utilization_threshold_percent.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct(
                 "origincloud.kubernetes.v1beta1.NodePool.Autoscaling",
@@ -3302,6 +3326,12 @@ impl serde::Serialize for node_pool::Autoscaling {
         }
         if self.max_node_count != 0 {
             struct_ser.serialize_field("maxNodeCount", &self.max_node_count)?;
+        }
+        if let Some(v) = self.scale_down_unneeded_duration.as_ref() {
+            struct_ser.serialize_field("scaleDownUnneededDuration", v)?;
+        }
+        if let Some(v) = self.scale_down_utilization_threshold_percent.as_ref() {
+            struct_ser.serialize_field("scaleDownUtilizationThresholdPercent", v)?;
         }
         struct_ser.end()
     }
@@ -3317,11 +3347,17 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
             "minNodeCount",
             "max_node_count",
             "maxNodeCount",
+            "scale_down_unneeded_duration",
+            "scaleDownUnneededDuration",
+            "scale_down_utilization_threshold_percent",
+            "scaleDownUtilizationThresholdPercent",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             MinNodeCount,
             MaxNodeCount,
+            ScaleDownUnneededDuration,
+            ScaleDownUtilizationThresholdPercent,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3355,6 +3391,14 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
                             "maxNodeCount" | "max_node_count" => {
                                 Ok(GeneratedField::MaxNodeCount)
                             }
+                            "scaleDownUnneededDuration"
+                            | "scale_down_unneeded_duration" => {
+                                Ok(GeneratedField::ScaleDownUnneededDuration)
+                            }
+                            "scaleDownUtilizationThresholdPercent"
+                            | "scale_down_utilization_threshold_percent" => {
+                                Ok(GeneratedField::ScaleDownUtilizationThresholdPercent)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3383,6 +3427,8 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
             {
                 let mut min_node_count__ = None;
                 let mut max_node_count__ = None;
+                let mut scale_down_unneeded_duration__ = None;
+                let mut scale_down_utilization_threshold_percent__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::MinNodeCount => {
@@ -3409,6 +3455,32 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
                                     .0,
                             );
                         }
+                        GeneratedField::ScaleDownUnneededDuration => {
+                            if scale_down_unneeded_duration__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "scaleDownUnneededDuration",
+                                    ),
+                                );
+                            }
+                            scale_down_unneeded_duration__ = map_.next_value()?;
+                        }
+                        GeneratedField::ScaleDownUtilizationThresholdPercent => {
+                            if scale_down_utilization_threshold_percent__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "scaleDownUtilizationThresholdPercent",
+                                    ),
+                                );
+                            }
+                            scale_down_utilization_threshold_percent__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3417,6 +3489,8 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
                 Ok(node_pool::Autoscaling {
                     min_node_count: min_node_count__.unwrap_or_default(),
                     max_node_count: max_node_count__.unwrap_or_default(),
+                    scale_down_unneeded_duration: scale_down_unneeded_duration__,
+                    scale_down_utilization_threshold_percent: scale_down_utilization_threshold_percent__,
                 })
             }
         }
