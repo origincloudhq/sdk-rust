@@ -270,8 +270,13 @@ pub struct NodePool {
     /// `available` is true.
     #[prost(string, tag = "3")]
     pub instance_type: ::prost::alloc::string::String,
-    /// How many nodes the pool keeps. 0 keeps the pool without nodes.
-    /// Lowering it removes nodes; raising it launches more.
+    /// How many nodes the pool keeps. 0, or left out, keeps the pool without
+    /// nodes. Lowering it removes nodes; raising it launches more.
+    ///
+    /// While `autoscaling` is on, the count is the autoscaler's. It may be left
+    /// out at creation, and one outside the minimum and the maximum is moved to
+    /// the nearest of them. An update whose mask names it is refused with
+    /// `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
     #[prost(int32, tag = "4")]
     pub node_count: i32,
     /// The subnet the nodes' network interfaces are in, by its full name,
@@ -344,9 +349,30 @@ pub struct NodePool {
     /// they are upgraded to.
     #[prost(string, tag = "15")]
     pub kubernetes_version: ::prost::alloc::string::String,
+    /// Set, the node pool's `node_count` belongs to the cluster autoscaler,
+    /// which keeps it within this minimum and maximum. Left out, autoscaling is
+    /// off and the count is yours. A negative value and a minimum above the
+    /// maximum are refused with `BAD_REQUEST`.
+    ///
+    /// Turning it on, or changing the minimum or the maximum, moves a count
+    /// outside them to the nearest of them, which launches or removes nodes.
+    /// Turning it off, by an update whose mask names `autoscaling` without a
+    /// value for it, keeps the count as it is.
+    #[prost(message, optional, tag = "16")]
+    pub autoscaling: ::core::option::Option<node_pool::Autoscaling>,
 }
 /// Nested message and enum types in `NodePool`.
 pub mod node_pool {
+    /// The bounds the cluster autoscaler keeps a node pool's node count within.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Autoscaling {
+        /// The fewest nodes the pool keeps, 0 or more.
+        #[prost(int32, tag = "1")]
+        pub min_node_count: i32,
+        /// The most nodes the pool keeps, at least `min_node_count`.
+        #[prost(int32, tag = "2")]
+        pub max_node_count: i32,
+    }
     /// Where the node pool is in its lifecycle.
     #[derive(
         Clone,
@@ -530,13 +556,35 @@ pub struct UpdateNodePoolRequest {
     #[prost(message, optional, tag = "1")]
     pub node_pool: ::core::option::Option<NodePool>,
     /// The fields to change: any of `kubernetes_version`, `node_count`,
-    /// `node_labels` and `tags`. `*` is all four, but leaves the version as it
-    /// is when `node_pool` has none.
+    /// `autoscaling`, `node_labels` and `tags`. `*` is all five, but leaves the
+    /// version and the autoscaling as they are when `node_pool` has none, and
+    /// the node count while autoscaling is on. To turn autoscaling off, name
+    /// `autoscaling` and leave it out of `node_pool`.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
     /// A UUID; a repeat with the same id returns the first request's
     /// operation instead of changing the node pool again.
     #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for ResizeNodePool.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResizeNodePoolRequest {
+    /// The node pool to resize.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The node count to give the pool, within its autoscaling's minimum and
+    /// maximum.
+    #[prost(int32, tag = "2")]
+    pub node_count: i32,
+    /// The node count the pool has now, as you last read it. If it has another,
+    /// someone else changed it: the request is refused with
+    /// `FAILED_PRECONDITION`. Read the node pool again and decide anew.
+    #[prost(int32, tag = "3")]
+    pub expected_node_count: i32,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of resizing the node pool again.
+    #[prost(string, tag = "4")]
     pub request_id: ::prost::alloc::string::String,
 }
 /// The request for DeleteNodePool.
@@ -2867,6 +2915,9 @@ impl serde::Serialize for NodePool {
         if !self.kubernetes_version.is_empty() {
             len += 1;
         }
+        if self.autoscaling.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.kubernetes.v1beta1.NodePool", len)?;
         if !self.name.is_empty() {
@@ -2918,6 +2969,9 @@ impl serde::Serialize for NodePool {
         if !self.kubernetes_version.is_empty() {
             struct_ser.serialize_field("kubernetesVersion", &self.kubernetes_version)?;
         }
+        if let Some(v) = self.autoscaling.as_ref() {
+            struct_ser.serialize_field("autoscaling", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -2952,6 +3006,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             "creator",
             "kubernetes_version",
             "kubernetesVersion",
+            "autoscaling",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -2970,6 +3025,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             CreateTime,
             Creator,
             KubernetesVersion,
+            Autoscaling,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3028,6 +3084,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                             "kubernetesVersion" | "kubernetes_version" => {
                                 Ok(GeneratedField::KubernetesVersion)
                             }
+                            "autoscaling" => Ok(GeneratedField::Autoscaling),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3063,6 +3120,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut kubernetes_version__ = None;
+                let mut autoscaling__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3179,6 +3237,14 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                             }
                             kubernetes_version__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Autoscaling => {
+                            if autoscaling__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("autoscaling"),
+                                );
+                            }
+                            autoscaling__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3200,12 +3266,163 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     kubernetes_version: kubernetes_version__.unwrap_or_default(),
+                    autoscaling: autoscaling__,
                 })
             }
         }
         deserializer
             .deserialize_struct(
                 "origincloud.kubernetes.v1beta1.NodePool",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for node_pool::Autoscaling {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.min_node_count != 0 {
+            len += 1;
+        }
+        if self.max_node_count != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.NodePool.Autoscaling",
+                len,
+            )?;
+        if self.min_node_count != 0 {
+            struct_ser.serialize_field("minNodeCount", &self.min_node_count)?;
+        }
+        if self.max_node_count != 0 {
+            struct_ser.serialize_field("maxNodeCount", &self.max_node_count)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "min_node_count",
+            "minNodeCount",
+            "max_node_count",
+            "maxNodeCount",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            MinNodeCount,
+            MaxNodeCount,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "minNodeCount" | "min_node_count" => {
+                                Ok(GeneratedField::MinNodeCount)
+                            }
+                            "maxNodeCount" | "max_node_count" => {
+                                Ok(GeneratedField::MaxNodeCount)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = node_pool::Autoscaling;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.NodePool.Autoscaling",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<node_pool::Autoscaling, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut min_node_count__ = None;
+                let mut max_node_count__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::MinNodeCount => {
+                            if min_node_count__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("minNodeCount"),
+                                );
+                            }
+                            min_node_count__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::MaxNodeCount => {
+                            if max_node_count__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxNodeCount"),
+                                );
+                            }
+                            max_node_count__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(node_pool::Autoscaling {
+                    min_node_count: min_node_count__.unwrap_or_default(),
+                    max_node_count: max_node_count__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.NodePool.Autoscaling",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -3528,6 +3745,187 @@ impl<'de> serde::Deserialize<'de> for node_taint::Effect {
             }
         }
         deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ResizeNodePoolRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if self.node_count != 0 {
+            len += 1;
+        }
+        if self.expected_node_count != 0 {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.kubernetes.v1beta1.ResizeNodePoolRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if self.node_count != 0 {
+            struct_ser.serialize_field("nodeCount", &self.node_count)?;
+        }
+        if self.expected_node_count != 0 {
+            struct_ser.serialize_field("expectedNodeCount", &self.expected_node_count)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ResizeNodePoolRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "node_count",
+            "nodeCount",
+            "expected_node_count",
+            "expectedNodeCount",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            NodeCount,
+            ExpectedNodeCount,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "nodeCount" | "node_count" => Ok(GeneratedField::NodeCount),
+                            "expectedNodeCount" | "expected_node_count" => {
+                                Ok(GeneratedField::ExpectedNodeCount)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ResizeNodePoolRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.ResizeNodePoolRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ResizeNodePoolRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut node_count__ = None;
+                let mut expected_node_count__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NodeCount => {
+                            if node_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("nodeCount"));
+                            }
+                            node_count__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::ExpectedNodeCount => {
+                            if expected_node_count__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("expectedNodeCount"),
+                                );
+                            }
+                            expected_node_count__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ResizeNodePoolRequest {
+                    name: name__.unwrap_or_default(),
+                    node_count: node_count__.unwrap_or_default(),
+                    expected_node_count: expected_node_count__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.ResizeNodePoolRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
     }
 }
 impl serde::Serialize for UpdateClusterRequest {
@@ -4136,8 +4534,8 @@ impl ClusterClient {
 }
 /// Calls `NodePoolService`.
 ///
-/// A cluster's node pools: creating, reading, listing, resizing, labelling
-/// and deleting them.
+/// A cluster's node pools: creating, reading, listing, resizing, autoscaling,
+/// labelling and deleting them.
 #[derive(Clone, Debug)]
 pub struct NodePoolClient {
     service: ::origincloud_core::Service,
@@ -4266,8 +4664,8 @@ impl NodePoolClient {
             ),
         )
     }
-    /// Changes a node pool's Kubernetes version, its node count, its nodes'
-    /// labels or its tags. Needs `kubernetes.node_pool.update` on the node pool.
+    /// Changes a node pool's Kubernetes version, its node count, its
+    /// autoscaling, its nodes' labels or its tags. Needs `kubernetes.node_pool.update` on the node pool.
     /// The node pool is `node_pool::State::Updating` while its nodes are added, removed, labelled
     /// or upgraded; the operation is done once it is `node_pool::State::Running` again, with every
     /// node registered in the cluster, or failed once it is `node_pool::State::Failed`.
@@ -4276,8 +4674,9 @@ impl NodePoolClient {
     /// new one fails, the operation fails with `FAILED_PRECONDITION`. The node
     /// pool stays `node_pool::State::Updating` and keeps its nodes, `state_reason` names the
     /// cause, and the launch is tried again after a minute, then after longer
-    /// each time, up to 15 minutes. Lower `node_count` to the nodes it has to
-    /// stop asking for more.
+    /// each time, up to 15 minutes. Lower `node_count`, or the maximum of its
+    /// `autoscaling` when that is on, to the nodes it has to stop asking for
+    /// more.
     ///
     /// A new `kubernetes_version` upgrades the nodes one by one: a node of the
     /// new version is launched beyond the node count, and once it is ready in
@@ -4324,6 +4723,56 @@ impl NodePoolClient {
             )
             .with_body(body)
             .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.kubernetes.v1beta1.NodePool",
+            ),
+        )
+    }
+    /// Changes the node count of a node pool whose `autoscaling` is on. This is
+    /// the cluster autoscaler's method: to change the count yourself, change
+    /// the minimum or the maximum with `UpdateNodePool`, or turn autoscaling
+    /// off. Needs `kubernetes.node_pool.resize` on the node pool.
+    ///
+    /// It is refused with `FAILED_PRECONDITION`, and changes nothing, when
+    /// autoscaling is off, when the node pool's count isn't
+    /// `expected_node_count`, and when `node_count` is outside the minimum and
+    /// the maximum. Lowering the count only gives up nodes that aren't
+    /// launched yet: a count below the nodes the pool has launched is refused
+    /// the same way, so this never removes a node.
+    ///
+    /// The operation is done once the node pool is `node_pool::State::Running` with its new
+    /// count, or failed once it is `node_pool::State::Failed`, or with `FAILED_PRECONDITION` when
+    /// a node can't be launched, as an update's.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NodePool`] once the change is done.
+    pub async fn resize_node_pool(
+        &self,
+        mut request: ResizeNodePoolRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NodePool>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["kubernetes"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/clusters/*/nodePools/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:resize"),
+            )
+            .with_body(body)
             .idempotent();
         let operation = self.service.call(call).await?;
         Ok(
