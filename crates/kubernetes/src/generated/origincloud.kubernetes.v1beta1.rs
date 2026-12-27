@@ -605,6 +605,24 @@ pub struct ResizeNodePoolRequest {
     #[prost(string, tag = "4")]
     pub request_id: ::prost::alloc::string::String,
 }
+/// The request for RemoveNodes.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveNodesRequest {
+    /// The node pool to remove nodes from.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The instances of the nodes to remove, at least one, each by its full
+    /// name,
+    /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.
+    /// A node's `spec.providerID` in the cluster is
+    /// `origincloud://projects/{project}/zones/{zone}/instances/{instance}`.
+    #[prost(string, repeated, tag = "2")]
+    pub instances: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of removing nodes again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
 /// The request for DeleteNodePool.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteNodePoolRequest {
@@ -3821,6 +3839,148 @@ impl<'de> serde::Deserialize<'de> for node_taint::Effect {
         deserializer.deserialize_any(GeneratedVisitor)
     }
 }
+impl serde::Serialize for RemoveNodesRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.instances.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.kubernetes.v1beta1.RemoveNodesRequest", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.instances.is_empty() {
+            struct_ser.serialize_field("instances", &self.instances)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RemoveNodesRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "instances", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Instances,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "instances" => Ok(GeneratedField::Instances),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RemoveNodesRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.kubernetes.v1beta1.RemoveNodesRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<RemoveNodesRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut instances__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Instances => {
+                            if instances__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("instances"));
+                            }
+                            instances__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(RemoveNodesRequest {
+                    name: name__.unwrap_or_default(),
+                    instances: instances__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.RemoveNodesRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for ResizeNodePoolRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -4609,7 +4769,7 @@ impl ClusterClient {
 /// Calls `NodePoolService`.
 ///
 /// A cluster's node pools: creating, reading, listing, resizing, autoscaling,
-/// labelling and deleting them.
+/// labelling and deleting them, and removing nodes of your choice from them.
 #[derive(Clone, Debug)]
 pub struct NodePoolClient {
     service: ::origincloud_core::Service,
@@ -4845,6 +5005,61 @@ impl NodePoolClient {
         let call = ::origincloud_core::Request::new(
                 ::origincloud_core::Method::POST,
                 format!("/v1beta1/{p0}:resize"),
+            )
+            .with_body(body)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.kubernetes.v1beta1.NodePool",
+            ),
+        )
+    }
+    /// Removes the nodes you name from a node pool, and lowers its `node_count`
+    /// by them: no node is launched in their place. Needs
+    /// `kubernetes.node_pool.remove_nodes` on the node pool. To lower the count
+    /// without choosing the nodes, update `node_count` instead.
+    ///
+    /// Each node is drained as in any scale-down, and its instance deleted. The
+    /// node pool is `node_pool::State::Updating` meanwhile; the operation is done once it is
+    /// `node_pool::State::Running` again with the nodes gone, or failed once it is `node_pool::State::Failed`, or
+    /// with `FAILED_PRECONDITION` when a node can't be launched, as an update's.
+    /// Nodes that are being removed already aren't counted again. Nor is one
+    /// whose instance is already being deleted, or was, for another reason: if it
+    /// failed, didn't join the cluster, or was deleted outside the node pool, it
+    /// is still replaced and the count stays. A removal can't be undone; raising
+    /// the count launches new nodes.
+    ///
+    /// An instance that isn't a node of the node pool is refused with
+    /// `BAD_REQUEST`, and none of the nodes is removed. While the node pool is
+    /// `node_pool::State::Deleting` or `node_pool::State::Failed`, or its nodes are being upgraded, the request is
+    /// refused with `FAILED_PRECONDITION`, and so is one that would leave an
+    /// autoscaled node pool fewer nodes than its minimum.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NodePool`] once the change is done.
+    pub async fn remove_nodes(
+        &self,
+        mut request: RemoveNodesRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NodePool>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["kubernetes"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/regions/*/clusters/*/nodePools/*",
+        )?;
+        request.name = n0;
+        let body = ::origincloud_core::json_body(&request)?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}:removeNodes"),
             )
             .with_body(body)
             .idempotent();
