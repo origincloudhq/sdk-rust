@@ -270,8 +270,9 @@ pub struct NodePool {
     /// `available` is true.
     #[prost(string, tag = "3")]
     pub instance_type: ::prost::alloc::string::String,
-    /// How many nodes the pool keeps. 0, or left out, keeps the pool without
-    /// nodes. Lowering it removes nodes; raising it launches more.
+    /// How many nodes the pool keeps, at most 100; a larger value is refused
+    /// with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes.
+    /// Lowering it removes nodes; raising it launches more, a few at a time.
     ///
     /// While `autoscaling` is on, the count is the autoscaler's. It may be left
     /// out at creation, and one outside the minimum and the maximum is moved to
@@ -382,7 +383,8 @@ pub mod node_pool {
         /// The fewest nodes the pool keeps, 0 or more.
         #[prost(int32, tag = "1")]
         pub min_node_count: i32,
-        /// The most nodes the pool keeps, at least `min_node_count`.
+        /// The most nodes the pool keeps, at least `min_node_count` and at most
+        /// 100. A larger value is refused with `BAD_REQUEST`.
         #[prost(int32, tag = "2")]
         pub max_node_count: i32,
         /// How long a node must be unneeded before the autoscaler removes it, in
@@ -654,7 +656,7 @@ pub struct ResizeNodePoolRequest {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
     /// The node count to give the pool, within its autoscaling's minimum and
-    /// maximum.
+    /// maximum, and at most 100. A larger value is refused with `BAD_REQUEST`.
     #[prost(int32, tag = "2")]
     pub node_count: i32,
     /// The node count the pool has now, as you last read it. If it has another,
