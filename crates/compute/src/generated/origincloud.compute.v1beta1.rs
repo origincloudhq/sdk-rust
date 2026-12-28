@@ -1649,6 +1649,13 @@ pub struct Instance {
     /// it runs, with no restart. False when left unset at launch.
     #[prost(bool, tag = "25")]
     pub serial_console_enabled: bool,
+    /// The full name of the resource an Origin Cloud service runs the instance
+    /// for, such as the database it is a server of,
+    /// `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`.
+    /// Empty for every instance a service doesn't run. Set by LaunchInstance,
+    /// and never changed.
+    #[prost(string, tag = "26")]
+    pub owner: ::prost::alloc::string::String,
 }
 /// Nested message and enum types in `Instance`.
 pub mod instance {
@@ -2088,6 +2095,12 @@ pub struct LaunchInstanceRequest {
     /// `launch_template_data`.
     #[prost(string, tag = "4")]
     pub launch_template: ::prost::alloc::string::String,
+    /// The full name of the resource the instance is launched for, in the
+    /// instance's region. Only an Origin Cloud service sets it, for a resource
+    /// of its own such as a database; from anyone else it is refused with
+    /// `INVALID_ARGUMENT`. The instance shows it as its `owner`.
+    #[prost(string, tag = "5")]
+    pub owner: ::prost::alloc::string::String,
 }
 /// The request for UpdateInstance.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -8595,6 +8608,9 @@ impl serde::Serialize for Instance {
         if self.serial_console_enabled {
             len += 1;
         }
+        if !self.owner.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.Instance", len)?;
         if !self.name.is_empty() {
@@ -8682,6 +8698,9 @@ impl serde::Serialize for Instance {
             struct_ser
                 .serialize_field("serialConsoleEnabled", &self.serial_console_enabled)?;
         }
+        if !self.owner.is_empty() {
+            struct_ser.serialize_field("owner", &self.owner)?;
+        }
         struct_ser.end()
     }
 }
@@ -8733,6 +8752,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             "imageConfigSchemaVersion",
             "serial_console_enabled",
             "serialConsoleEnabled",
+            "owner",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -8760,6 +8780,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
             ImageConfig,
             ImageConfigSchemaVersion,
             SerialConsoleEnabled,
+            Owner,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -8842,6 +8863,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             "serialConsoleEnabled" | "serial_console_enabled" => {
                                 Ok(GeneratedField::SerialConsoleEnabled)
                             }
+                            "owner" => Ok(GeneratedField::Owner),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -8886,6 +8908,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                 let mut image_config__ = None;
                 let mut image_config_schema_version__ = None;
                 let mut serial_console_enabled__ = None;
+                let mut owner__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -9066,6 +9089,12 @@ impl<'de> serde::Deserialize<'de> for Instance {
                             }
                             serial_console_enabled__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Owner => {
+                            if owner__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("owner"));
+                            }
+                            owner__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -9097,6 +9126,7 @@ impl<'de> serde::Deserialize<'de> for Instance {
                     image_config_schema_version: image_config_schema_version__
                         .unwrap_or_default(),
                     serial_console_enabled: serial_console_enabled__.unwrap_or_default(),
+                    owner: owner__.unwrap_or_default(),
                 })
             }
         }
@@ -11268,6 +11298,9 @@ impl serde::Serialize for LaunchInstanceRequest {
         if !self.launch_template.is_empty() {
             len += 1;
         }
+        if !self.owner.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.LaunchInstanceRequest", len)?;
         if !self.parent.is_empty() {
@@ -11281,6 +11314,9 @@ impl serde::Serialize for LaunchInstanceRequest {
         }
         if !self.launch_template.is_empty() {
             struct_ser.serialize_field("launchTemplate", &self.launch_template)?;
+        }
+        if !self.owner.is_empty() {
+            struct_ser.serialize_field("owner", &self.owner)?;
         }
         struct_ser.end()
     }
@@ -11299,6 +11335,7 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
             "requestId",
             "launch_template",
             "launchTemplate",
+            "owner",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -11306,6 +11343,7 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
             LaunchTemplateData,
             RequestId,
             LaunchTemplate,
+            Owner,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -11341,6 +11379,7 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
                             "launchTemplate" | "launch_template" => {
                                 Ok(GeneratedField::LaunchTemplate)
                             }
+                            "owner" => Ok(GeneratedField::Owner),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -11371,6 +11410,7 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
                 let mut launch_template_data__ = None;
                 let mut request_id__ = None;
                 let mut launch_template__ = None;
+                let mut owner__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Parent => {
@@ -11401,6 +11441,12 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
                             }
                             launch_template__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Owner => {
+                            if owner__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("owner"));
+                            }
+                            owner__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -11411,6 +11457,7 @@ impl<'de> serde::Deserialize<'de> for LaunchInstanceRequest {
                     launch_template_data: launch_template_data__,
                     request_id: request_id__.unwrap_or_default(),
                     launch_template: launch_template__.unwrap_or_default(),
+                    owner: owner__.unwrap_or_default(),
                 })
             }
         }
