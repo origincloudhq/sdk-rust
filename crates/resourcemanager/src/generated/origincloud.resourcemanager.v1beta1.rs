@@ -32,6 +32,19 @@ pub struct OrganizationQuota {
     /// The most DNS record sets, summed over every hosted zone.
     #[prost(int64, tag = "9")]
     pub max_record_sets: i64,
+    /// The most managed databases, in every state until they are gone.
+    /// Checked for each region on its own.
+    #[prost(int64, tag = "10")]
+    pub max_databases: i64,
+    /// The most vCPUs of managed databases, summed over all their nodes: a
+    /// database with a standby counts twice. Checked for each region on its own.
+    #[prost(int64, tag = "11")]
+    pub max_database_vcpu: i64,
+    /// The most GiB of managed databases' storage, summed over all their nodes:
+    /// a database with a standby counts twice. Checked for each region on its
+    /// own.
+    #[prost(int64, tag = "12")]
+    pub max_database_storage_gib: i64,
     /// How much of each limit the organization's projects use together.
     #[prost(message, optional, tag = "7")]
     pub usage: ::core::option::Option<QuotaUsage>,
@@ -72,13 +85,28 @@ pub struct ProjectQuota {
     /// means no budget.
     #[prost(int64, optional, tag = "9")]
     pub max_record_sets: ::core::option::Option<i64>,
+    /// The most managed databases, in every state until they are gone; unset
+    /// means no budget. Checked for each region on its own.
+    #[prost(int64, optional, tag = "10")]
+    pub max_databases: ::core::option::Option<i64>,
+    /// The most vCPUs of managed databases, summed over all their nodes: a
+    /// database with a standby counts twice; unset means no budget. Checked for
+    /// each region on its own.
+    #[prost(int64, optional, tag = "11")]
+    pub max_database_vcpu: ::core::option::Option<i64>,
+    /// The most GiB of managed databases' storage, summed over all their nodes:
+    /// a database with a standby counts twice; unset means no budget. Checked
+    /// for each region on its own.
+    #[prost(int64, optional, tag = "12")]
+    pub max_database_storage_gib: ::core::option::Option<i64>,
     /// How much of each budget the project uses.
     #[prost(message, optional, tag = "7")]
     pub usage: ::core::option::Option<QuotaUsage>,
 }
 /// How many of each kind of resource are held. Counted continuously, so a
 /// resource just created or deleted can take up to half a minute to show;
-/// a limit is enforced on the exact count.
+/// a limit is enforced on the exact count. Managed databases aren't counted
+/// here yet: a create past one of their limits is refused naming the usage.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QuotaUsage {
     /// Instances that aren't terminated.
@@ -2228,6 +2256,15 @@ impl serde::Serialize for OrganizationQuota {
         if self.max_record_sets != 0 {
             len += 1;
         }
+        if self.max_databases != 0 {
+            len += 1;
+        }
+        if self.max_database_vcpu != 0 {
+            len += 1;
+        }
+        if self.max_database_storage_gib != 0 {
+            len += 1;
+        }
         if self.usage.is_some() {
             len += 1;
         }
@@ -2302,6 +2339,33 @@ impl serde::Serialize for OrganizationQuota {
                     ToString::to_string(&self.max_record_sets).as_str(),
                 )?;
         }
+        if self.max_databases != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "maxDatabases",
+                    ToString::to_string(&self.max_databases).as_str(),
+                )?;
+        }
+        if self.max_database_vcpu != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "maxDatabaseVcpu",
+                    ToString::to_string(&self.max_database_vcpu).as_str(),
+                )?;
+        }
+        if self.max_database_storage_gib != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "maxDatabaseStorageGib",
+                    ToString::to_string(&self.max_database_storage_gib).as_str(),
+                )?;
+        }
         if let Some(v) = self.usage.as_ref() {
             struct_ser.serialize_field("usage", v)?;
         }
@@ -2330,6 +2394,12 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
             "maxHostedZones",
             "max_record_sets",
             "maxRecordSets",
+            "max_databases",
+            "maxDatabases",
+            "max_database_vcpu",
+            "maxDatabaseVcpu",
+            "max_database_storage_gib",
+            "maxDatabaseStorageGib",
             "usage",
         ];
         #[allow(clippy::enum_variant_names)]
@@ -2342,6 +2412,9 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
             MaxPublicIps,
             MaxHostedZones,
             MaxRecordSets,
+            MaxDatabases,
+            MaxDatabaseVcpu,
+            MaxDatabaseStorageGib,
             Usage,
             __SkipField__,
         }
@@ -2388,6 +2461,15 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
                             "maxRecordSets" | "max_record_sets" => {
                                 Ok(GeneratedField::MaxRecordSets)
                             }
+                            "maxDatabases" | "max_databases" => {
+                                Ok(GeneratedField::MaxDatabases)
+                            }
+                            "maxDatabaseVcpu" | "max_database_vcpu" => {
+                                Ok(GeneratedField::MaxDatabaseVcpu)
+                            }
+                            "maxDatabaseStorageGib" | "max_database_storage_gib" => {
+                                Ok(GeneratedField::MaxDatabaseStorageGib)
+                            }
                             "usage" => Ok(GeneratedField::Usage),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -2423,6 +2505,9 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
                 let mut max_public_ips__ = None;
                 let mut max_hosted_zones__ = None;
                 let mut max_record_sets__ = None;
+                let mut max_databases__ = None;
+                let mut max_database_vcpu__ = None;
+                let mut max_database_storage_gib__ = None;
                 let mut usage__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
@@ -2512,6 +2597,42 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
                                     .0,
                             );
                         }
+                        GeneratedField::MaxDatabases => {
+                            if max_databases__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabases"),
+                                );
+                            }
+                            max_databases__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::MaxDatabaseVcpu => {
+                            if max_database_vcpu__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabaseVcpu"),
+                                );
+                            }
+                            max_database_vcpu__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::MaxDatabaseStorageGib => {
+                            if max_database_storage_gib__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabaseStorageGib"),
+                                );
+                            }
+                            max_database_storage_gib__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::Usage => {
                             if usage__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("usage"));
@@ -2532,6 +2653,10 @@ impl<'de> serde::Deserialize<'de> for OrganizationQuota {
                     max_public_ips: max_public_ips__.unwrap_or_default(),
                     max_hosted_zones: max_hosted_zones__.unwrap_or_default(),
                     max_record_sets: max_record_sets__.unwrap_or_default(),
+                    max_databases: max_databases__.unwrap_or_default(),
+                    max_database_vcpu: max_database_vcpu__.unwrap_or_default(),
+                    max_database_storage_gib: max_database_storage_gib__
+                        .unwrap_or_default(),
                     usage: usage__,
                 })
             }
@@ -2760,6 +2885,15 @@ impl serde::Serialize for ProjectQuota {
         if self.max_record_sets.is_some() {
             len += 1;
         }
+        if self.max_databases.is_some() {
+            len += 1;
+        }
+        if self.max_database_vcpu.is_some() {
+            len += 1;
+        }
+        if self.max_database_storage_gib.is_some() {
+            len += 1;
+        }
         if self.usage.is_some() {
             len += 1;
         }
@@ -2808,6 +2942,27 @@ impl serde::Serialize for ProjectQuota {
             struct_ser
                 .serialize_field("maxRecordSets", ToString::to_string(&v).as_str())?;
         }
+        if let Some(v) = self.max_databases.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field("maxDatabases", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.max_database_vcpu.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field("maxDatabaseVcpu", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.max_database_storage_gib.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "maxDatabaseStorageGib",
+                    ToString::to_string(&v).as_str(),
+                )?;
+        }
         if let Some(v) = self.usage.as_ref() {
             struct_ser.serialize_field("usage", v)?;
         }
@@ -2836,6 +2991,12 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
             "maxHostedZones",
             "max_record_sets",
             "maxRecordSets",
+            "max_databases",
+            "maxDatabases",
+            "max_database_vcpu",
+            "maxDatabaseVcpu",
+            "max_database_storage_gib",
+            "maxDatabaseStorageGib",
             "usage",
         ];
         #[allow(clippy::enum_variant_names)]
@@ -2848,6 +3009,9 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
             MaxPublicIps,
             MaxHostedZones,
             MaxRecordSets,
+            MaxDatabases,
+            MaxDatabaseVcpu,
+            MaxDatabaseStorageGib,
             Usage,
             __SkipField__,
         }
@@ -2894,6 +3058,15 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
                             "maxRecordSets" | "max_record_sets" => {
                                 Ok(GeneratedField::MaxRecordSets)
                             }
+                            "maxDatabases" | "max_databases" => {
+                                Ok(GeneratedField::MaxDatabases)
+                            }
+                            "maxDatabaseVcpu" | "max_database_vcpu" => {
+                                Ok(GeneratedField::MaxDatabaseVcpu)
+                            }
+                            "maxDatabaseStorageGib" | "max_database_storage_gib" => {
+                                Ok(GeneratedField::MaxDatabaseStorageGib)
+                            }
                             "usage" => Ok(GeneratedField::Usage),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
@@ -2927,6 +3100,9 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
                 let mut max_public_ips__ = None;
                 let mut max_hosted_zones__ = None;
                 let mut max_record_sets__ = None;
+                let mut max_databases__ = None;
+                let mut max_database_vcpu__ = None;
+                let mut max_database_storage_gib__ = None;
                 let mut usage__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
@@ -3030,6 +3206,48 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
                                 >()?
                                 .map(|x| x.0);
                         }
+                        GeneratedField::MaxDatabases => {
+                            if max_databases__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabases"),
+                                );
+                            }
+                            max_databases__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::MaxDatabaseVcpu => {
+                            if max_database_vcpu__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabaseVcpu"),
+                                );
+                            }
+                            max_database_vcpu__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::MaxDatabaseStorageGib => {
+                            if max_database_storage_gib__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxDatabaseStorageGib"),
+                                );
+                            }
+                            max_database_storage_gib__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
                         GeneratedField::Usage => {
                             if usage__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("usage"));
@@ -3050,6 +3268,9 @@ impl<'de> serde::Deserialize<'de> for ProjectQuota {
                     max_public_ips: max_public_ips__,
                     max_hosted_zones: max_hosted_zones__,
                     max_record_sets: max_record_sets__,
+                    max_databases: max_databases__,
+                    max_database_vcpu: max_database_vcpu__,
+                    max_database_storage_gib: max_database_storage_gib__,
                     usage: usage__,
                 })
             }
