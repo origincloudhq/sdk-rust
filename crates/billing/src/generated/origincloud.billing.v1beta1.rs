@@ -1111,7 +1111,7 @@ pub struct PriceList {
     /// `network_load_balancer`, `health_check`, `objectstorage_storage`,
     /// `objectstorage_request_write`, `objectstorage_request_read`,
     /// `objectstorage_egress`, `kubernetes_cluster`, `database_node`,
-    /// `database_storage`.
+    /// `database_storage`, `database_backup_storage`.
     #[prost(message, repeated, tag = "4")]
     pub families: ::prost::alloc::vec::Vec<PriceFamily>,
 }
