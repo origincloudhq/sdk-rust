@@ -112,10 +112,8 @@ impl Drop for Stub {
 }
 
 #[wasm_bindgen_test]
-async fn a_retry_delay_longer_than_a_browser_timer_still_waits() {
-    // setTimeout fires at once for more than 2^31 - 1 ms (about 24.8
-    // days), and gloo-timers panics past u32: ten years must wait the
-    // longest a timer can, not retry at once.
+async fn a_retry_delay_longer_than_the_bound_is_returned() {
+    // Ten years, more than setTimeout or gloo-timers could wait.
     let stub = stub_fetch(
         503,
         r#"{"error":{"code":503,"status":"UNAVAILABLE","message":"down","details":[
@@ -128,21 +126,17 @@ async fn a_retry_delay_longer_than_a_browser_timer_still_waits() {
         .max_attempts(2)
         .build()
         .unwrap();
-    let (call, waiting) = futures_util::future::abortable(async move {
-        let _: Result<Value, Error> = client
-            .service("pvs", true)
-            .call(Request::new(Method::GET, "/v1beta1/projects/p").idempotent())
-            .await;
-    });
-    wasm_bindgen_futures::spawn_local(async {
-        let _ = call.await;
-    });
-    gloo_timers::future::sleep(Duration::from_millis(200)).await;
-    let requests = stub.requests();
-    // Dropping the call clears its timer, which would outlive the test.
-    waiting.abort();
+    let outcome: Result<Value, Error> = client
+        .service("pvs", true)
+        .call(Request::new(Method::GET, "/v1beta1/projects/p").idempotent())
+        .await;
 
-    assert_eq!(requests, 1.0);
+    let err = outcome.unwrap_err();
+    assert_eq!(
+        err.api().unwrap().retry_delay,
+        Some(Duration::from_secs(315_360_000))
+    );
+    assert_eq!(stub.requests(), 1.0);
 }
 
 #[cfg(feature = "service-account-wasm")]

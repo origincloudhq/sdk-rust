@@ -238,6 +238,9 @@ one. `origincloud_core::Impersonated` wraps any `Credentials` the same way.
 - **Retries.** A call answered as retryable is sent again with a growing delay,
   when sending it again is safe: a read, or a mutation with a request id. The
   client fills in an empty request id, so a retried create never creates twice.
+  A retry waits as long as the answer's `retryDelay` asks, up to 60 seconds; a
+  refusal asking for longer is returned at once, with the delay in
+  `ApiError::retry_delay`.
   `ClientBuilder::max_attempts` bounds every call; a service client's
   `with_options(CallOptions::new().max_attempts(1))` turns retries off for the
   calls made through it, for a mutation that must not be sent twice.
@@ -289,9 +292,7 @@ let client = Client::builder()
 `ClientBuilder::timeout` bounds each attempt there too; a `reqwest::Client`
 set with `ClientBuilder::http_client` has no connect timeout or proxy
 settings in a browser, which leaves them to the browser. A response body is
-read whole and then held to the same 32 MiB limit. A retry waits at most
-about 24.8 days there, the longest a browser timer can, however long the
-server asks.
+read whole and then held to the same 32 MiB limit.
 
 A call to a method that authenticates no caller, such as billing's legal
 documents, carries no `User-Agent` and no consistency token, only `Accept`, so

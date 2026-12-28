@@ -180,7 +180,9 @@ impl ClientBuilder {
     }
 
     /// Sets how often a retryable call is sent at most, the first attempt
-    /// included; 1 turns retries off. The default is 5.
+    /// included; 1 turns retries off. The default is 5. An answer asking to
+    /// wait more than 60 seconds before the next attempt is returned instead,
+    /// with that delay in [`ApiError::retry_delay`](crate::ApiError::retry_delay).
     pub fn max_attempts(mut self, attempts: u32) -> Self {
         self.max_attempts = Some(attempts);
         self

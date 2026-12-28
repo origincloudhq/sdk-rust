@@ -58,26 +58,15 @@ pub(crate) use futures_util::lock::Mutex;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use tokio::sync::Mutex;
 
-/// The longest a browser timer waits: `setTimeout` takes a signed 32-bit
-/// number of milliseconds, and fires at once for a longer one.
-const MAX_BROWSER_TIMER: Duration = Duration::from_millis(i32::MAX as u64);
-
 /// Waits `delay`: on Tokio's timer natively; on the browser's
 /// (`setTimeout`) in a browser, which has no Tokio timer driver, so
-/// `tokio::time::sleep` would panic there. A browser waits at most
-/// [`MAX_BROWSER_TIMER`] (about 24.8 days), as a longer delay, such as a
-/// server's retry delay, would otherwise fire at once or panic.
+/// `tokio::time::sleep` would panic there. A browser timer waits at most
+/// about 24.8 days; the retry loop's delays are far shorter.
 pub(crate) async fn sleep(delay: Duration) {
     #[cfg(not(target_arch = "wasm32"))]
     tokio::time::sleep(delay).await;
     #[cfg(target_arch = "wasm32")]
-    gloo_timers::future::sleep(browser_timer(delay)).await;
-}
-
-/// `delay`, at most as long as a browser timer can wait.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn browser_timer(delay: Duration) -> Duration {
-    delay.min(MAX_BROWSER_TIMER)
+    gloo_timers::future::sleep(delay).await;
 }
 
 /// The current time. In a browser `SystemTime::now` panics (the standard
@@ -94,26 +83,5 @@ pub(crate) fn now() -> SystemTime {
         // A whole, non-negative number of milliseconds; `as` saturates.
         let millis = js_sys::Date::now() as u64;
         SystemTime::UNIX_EPOCH + Duration::from_millis(millis)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_browser_timer_waits_at_most_what_set_timeout_takes() {
-        let max = Duration::from_millis(2_147_483_647);
-        assert_eq!(
-            browser_timer(Duration::from_millis(200)),
-            Duration::from_millis(200)
-        );
-        assert_eq!(browser_timer(max), max);
-        assert_eq!(browser_timer(max + Duration::from_millis(1)), max);
-        assert_eq!(
-            browser_timer(Duration::from_secs(10 * 365 * 24 * 60 * 60)),
-            max
-        );
-        assert_eq!(browser_timer(Duration::MAX), max);
     }
 }

@@ -19,6 +19,10 @@ const MAX_RESPONSE_BYTES: usize = 32 << 20;
 
 const FIRST_RETRY_DELAY: Duration = Duration::from_millis(200);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(10);
+/// The longest an answer may ask a retry to wait. One asking for longer is
+/// returned to the caller: retrying it sooner would likely be refused again,
+/// and waiting it out would look like a hang.
+const MAX_ASKED_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 /// The HTTP method of a [`Request`].
 pub use reqwest::Method;
@@ -334,12 +338,16 @@ pub(crate) fn is_timeout(err: &Error) -> bool {
 /// Whether `err` may go away if the call is sent again, and how long to
 /// wait before attempt `attempt + 1`: what the answer asks for, or a
 /// jittered delay that doubles with each attempt, whichever is longer.
+/// `None` too when the answer asks for more than [`MAX_ASKED_RETRY_DELAY`].
 fn retry_delay(err: &Error, attempt: u32) -> Option<Duration> {
     let asked = match err {
         Error::Transport(_) => Duration::ZERO,
         Error::Api(e) if e.is_retryable() => e.retry_delay.unwrap_or_default(),
         _ => return None,
     };
+    if asked > MAX_ASKED_RETRY_DELAY {
+        return None;
+    }
     let backoff = FIRST_RETRY_DELAY
         .checked_mul(1 << attempt.saturating_sub(1).min(16))
         .map_or(MAX_RETRY_DELAY, |b| b.min(MAX_RETRY_DELAY));
@@ -574,8 +582,87 @@ mod tests {
             late >= Duration::from_secs(5) && late <= MAX_RETRY_DELAY,
             "{late:?}"
         );
+        let asking = |delay| {
+            let mut err = ApiError::from_response(503, b"");
+            err.retry_delay = Some(delay);
+            Error::from(err)
+        };
+        assert_eq!(
+            retry_delay(&asking(MAX_ASKED_RETRY_DELAY), 1),
+            Some(MAX_ASKED_RETRY_DELAY)
+        );
+        let over = MAX_ASKED_RETRY_DELAY + Duration::from_nanos(1);
+        assert_eq!(retry_delay(&asking(over), 1), None);
         let refused = Error::from(ApiError::from_response(400, b""));
         assert_eq!(retry_delay(&refused, 1), None);
         assert_eq!(retry_delay(&Error::NoCredentials, 1), None);
+    }
+
+    /// The retry loop, against a local server.
+    #[cfg(not(target_arch = "wasm32"))]
+    mod retries {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::time::Instant;
+
+        use fake_server::{FakeServer, Response};
+
+        use super::*;
+        use crate::{AccessToken, Client};
+
+        /// Makes an idempotent call, of two attempts, to a server whose first
+        /// answer asks to wait `retry_delay`, and returns its outcome and how
+        /// many requests the server got. Fails if the call takes 30 s.
+        async fn call_asked_to_wait(retry_delay: &str) -> (Result<Value, Error>, u32) {
+            let calls = Arc::new(AtomicU32::new(0));
+            let counted = Arc::clone(&calls);
+            let body = format!(
+                r#"{{"error":{{"code":503,"status":"UNAVAILABLE","details":[{{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"{retry_delay}"}}]}}}}"#
+            );
+            let server = FakeServer::start(move |_| {
+                let first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+                let answer = if first {
+                    Response::json(&body).with_status(503)
+                } else {
+                    Response::json("{}")
+                };
+                async move { answer }
+            })
+            .await;
+            let service = Client::builder()
+                .endpoint(server.url())
+                .credentials(AccessToken::new("test-token"))
+                .max_attempts(2)
+                .build()
+                .unwrap()
+                .service("pvs", true);
+            let call = service.call(Request::new(Method::GET, "/x").idempotent());
+            let outcome = tokio::time::timeout(Duration::from_secs(30), call)
+                .await
+                .expect("the call slept on the asked delay");
+            (outcome, calls.load(Ordering::SeqCst))
+        }
+
+        #[tokio::test]
+        async fn an_answer_asking_longer_than_the_bound_is_returned() {
+            for (asked, delay) in [
+                ("3600s", Duration::from_secs(3600)),
+                ("1e19s", Duration::from_secs(10_000_000_000_000_000_000)),
+            ] {
+                let (outcome, calls) = call_asked_to_wait(asked).await;
+                let err = outcome.unwrap_err();
+                assert_eq!(err.api().unwrap().retry_delay, Some(delay), "{asked}");
+                assert_eq!(calls, 1, "{asked}");
+            }
+        }
+
+        #[tokio::test]
+        async fn an_answer_asking_within_the_bound_is_retried_after_it() {
+            let started = Instant::now();
+            let (outcome, calls) = call_asked_to_wait("2s").await;
+            outcome.unwrap();
+            assert_eq!(calls, 2);
+            assert!(started.elapsed() >= Duration::from_secs(2));
+        }
     }
 }
