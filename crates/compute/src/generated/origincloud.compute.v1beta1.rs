@@ -2165,6 +2165,72 @@ pub struct GetInstanceUserDataRequest {
     #[prost(string, tag = "1")]
     pub name: ::prost::alloc::string::String,
 }
+/// A piece of an instance's serial output: bytes of one recording, from
+/// `start_offset` up to `next_offset`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InstanceSerialOutput {
+    /// The serial output's resource name,
+    /// `projects/{project}/zones/{zone}/instances/{instance}/serialOutput`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The bytes the guest wrote, as it wrote them: not necessarily UTF-8, and
+    /// possibly with terminal control sequences. Empty when nothing more has
+    /// been written since `offset`.
+    #[prost(bytes = "vec", tag = "2")]
+    pub contents: ::prost::alloc::vec::Vec<u8>,
+    /// The recording the contents are from, an opaque identifier such as
+    /// `sr-1a2b3c4d5e6f`.
+    #[prost(string, tag = "3")]
+    pub recording: ::prost::alloc::string::String,
+    /// Where the contents begin, counted in bytes from the start of the
+    /// recording.
+    #[prost(int64, tag = "4")]
+    pub start_offset: i64,
+    /// Where the contents end: the `offset` to ask for next to go on reading.
+    #[prost(int64, tag = "5")]
+    pub next_offset: i64,
+    /// Whether output between the requested `offset` and `start_offset` is
+    /// gone: it dropped out of what is kept before it was read.
+    #[prost(bool, tag = "6")]
+    pub truncated: bool,
+    /// When the recording began: when the instance started, or arrived on its
+    /// current host.
+    #[prost(message, optional, tag = "7")]
+    pub start_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// When the recording ended; not set while the instance runs on it.
+    #[prost(message, optional, tag = "8")]
+    pub end_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The instance's recording before this one, while it may still be kept;
+    /// empty otherwise. After a long stop it can be named although it is gone,
+    /// and reading it is then refused with `NOT_FOUND`.
+    #[prost(string, tag = "9")]
+    pub previous_recording: ::prost::alloc::string::String,
+}
+/// The request for GetInstanceSerialOutput.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInstanceSerialOutputRequest {
+    /// The serial output to read,
+    /// `projects/{project}/zones/{zone}/instances/{instance}/serialOutput`.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The recording to read, as an earlier answer's `recording` or
+    /// `previous_recording` named it. Empty: the current recording, or the
+    /// last one if the instance doesn't run. A recording that is no longer
+    /// kept is refused with `NOT_FOUND`.
+    #[prost(string, tag = "2")]
+    pub recording: ::prost::alloc::string::String,
+    /// Where to start reading, in bytes from the start of the recording, as an
+    /// earlier answer's `next_offset` gave it. Not set: the recording's last
+    /// `max_bytes`. An offset whose output is no longer kept starts at the
+    /// oldest kept byte instead, and the answer is `truncated`; one after the
+    /// recording's end is refused with `INVALID_ARGUMENT`, naming `offset`.
+    #[prost(int64, optional, tag = "3")]
+    pub offset: ::core::option::Option<i64>,
+    /// The most bytes to return, at most 262144; 65536 when not set. Larger is
+    /// refused with `INVALID_ARGUMENT`, naming `maxBytes`.
+    #[prost(int32, tag = "4")]
+    pub max_bytes: i32,
+}
 /// The request for SetInstanceUserData.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetInstanceUserDataRequest {
@@ -6174,6 +6240,185 @@ impl<'de> serde::Deserialize<'de> for GetInstanceRequest {
             )
     }
 }
+impl serde::Serialize for GetInstanceSerialOutputRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.recording.is_empty() {
+            len += 1;
+        }
+        if self.offset.is_some() {
+            len += 1;
+        }
+        if self.max_bytes != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.GetInstanceSerialOutputRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.recording.is_empty() {
+            struct_ser.serialize_field("recording", &self.recording)?;
+        }
+        if let Some(v) = self.offset.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("offset", ToString::to_string(&v).as_str())?;
+        }
+        if self.max_bytes != 0 {
+            struct_ser.serialize_field("maxBytes", &self.max_bytes)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetInstanceSerialOutputRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "recording",
+            "offset",
+            "max_bytes",
+            "maxBytes",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Recording,
+            Offset,
+            MaxBytes,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "recording" => Ok(GeneratedField::Recording),
+                            "offset" => Ok(GeneratedField::Offset),
+                            "maxBytes" | "max_bytes" => Ok(GeneratedField::MaxBytes),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetInstanceSerialOutputRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.GetInstanceSerialOutputRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetInstanceSerialOutputRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut recording__ = None;
+                let mut offset__ = None;
+                let mut max_bytes__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Recording => {
+                            if recording__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("recording"));
+                            }
+                            recording__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Offset => {
+                            if offset__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("offset"));
+                            }
+                            offset__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::MaxBytes => {
+                            if max_bytes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxBytes"));
+                            }
+                            max_bytes__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetInstanceSerialOutputRequest {
+                    name: name__.unwrap_or_default(),
+                    recording: recording__.unwrap_or_default(),
+                    offset: offset__,
+                    max_bytes: max_bytes__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.GetInstanceSerialOutputRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for GetInstanceTypeRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -10117,6 +10362,297 @@ impl<'de> serde::Deserialize<'de> for instance_health::HealthCheckState {
         deserializer
             .deserialize_struct(
                 "origincloud.compute.v1beta1.InstanceHealth.HealthCheckState",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for InstanceSerialOutput {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.contents.is_empty() {
+            len += 1;
+        }
+        if !self.recording.is_empty() {
+            len += 1;
+        }
+        if self.start_offset != 0 {
+            len += 1;
+        }
+        if self.next_offset != 0 {
+            len += 1;
+        }
+        if self.truncated {
+            len += 1;
+        }
+        if self.start_time.is_some() {
+            len += 1;
+        }
+        if self.end_time.is_some() {
+            len += 1;
+        }
+        if !self.previous_recording.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.compute.v1beta1.InstanceSerialOutput", len)?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.contents.is_empty() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "contents",
+                    pbjson::private::base64::encode(&self.contents).as_str(),
+                )?;
+        }
+        if !self.recording.is_empty() {
+            struct_ser.serialize_field("recording", &self.recording)?;
+        }
+        if self.start_offset != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "startOffset",
+                    ToString::to_string(&self.start_offset).as_str(),
+                )?;
+        }
+        if self.next_offset != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "nextOffset",
+                    ToString::to_string(&self.next_offset).as_str(),
+                )?;
+        }
+        if self.truncated {
+            struct_ser.serialize_field("truncated", &self.truncated)?;
+        }
+        if let Some(v) = self.start_time.as_ref() {
+            struct_ser.serialize_field("startTime", v)?;
+        }
+        if let Some(v) = self.end_time.as_ref() {
+            struct_ser.serialize_field("endTime", v)?;
+        }
+        if !self.previous_recording.is_empty() {
+            struct_ser.serialize_field("previousRecording", &self.previous_recording)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for InstanceSerialOutput {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "contents",
+            "recording",
+            "start_offset",
+            "startOffset",
+            "next_offset",
+            "nextOffset",
+            "truncated",
+            "start_time",
+            "startTime",
+            "end_time",
+            "endTime",
+            "previous_recording",
+            "previousRecording",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            Contents,
+            Recording,
+            StartOffset,
+            NextOffset,
+            Truncated,
+            StartTime,
+            EndTime,
+            PreviousRecording,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "contents" => Ok(GeneratedField::Contents),
+                            "recording" => Ok(GeneratedField::Recording),
+                            "startOffset" | "start_offset" => {
+                                Ok(GeneratedField::StartOffset)
+                            }
+                            "nextOffset" | "next_offset" => {
+                                Ok(GeneratedField::NextOffset)
+                            }
+                            "truncated" => Ok(GeneratedField::Truncated),
+                            "startTime" | "start_time" => Ok(GeneratedField::StartTime),
+                            "endTime" | "end_time" => Ok(GeneratedField::EndTime),
+                            "previousRecording" | "previous_recording" => {
+                                Ok(GeneratedField::PreviousRecording)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = InstanceSerialOutput;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.compute.v1beta1.InstanceSerialOutput")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<InstanceSerialOutput, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut contents__ = None;
+                let mut recording__ = None;
+                let mut start_offset__ = None;
+                let mut next_offset__ = None;
+                let mut truncated__ = None;
+                let mut start_time__ = None;
+                let mut end_time__ = None;
+                let mut previous_recording__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Contents => {
+                            if contents__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("contents"));
+                            }
+                            contents__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::BytesDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::Recording => {
+                            if recording__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("recording"));
+                            }
+                            recording__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StartOffset => {
+                            if start_offset__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("startOffset"),
+                                );
+                            }
+                            start_offset__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::NextOffset => {
+                            if next_offset__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("nextOffset"));
+                            }
+                            next_offset__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::Truncated => {
+                            if truncated__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("truncated"));
+                            }
+                            truncated__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StartTime => {
+                            if start_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("startTime"));
+                            }
+                            start_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::EndTime => {
+                            if end_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("endTime"));
+                            }
+                            end_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::PreviousRecording => {
+                            if previous_recording__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("previousRecording"),
+                                );
+                            }
+                            previous_recording__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(InstanceSerialOutput {
+                    name: name__.unwrap_or_default(),
+                    contents: contents__.unwrap_or_default(),
+                    recording: recording__.unwrap_or_default(),
+                    start_offset: start_offset__.unwrap_or_default(),
+                    next_offset: next_offset__.unwrap_or_default(),
+                    truncated: truncated__.unwrap_or_default(),
+                    start_time: start_time__,
+                    end_time: end_time__,
+                    previous_recording: previous_recording__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.InstanceSerialOutput",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -20412,6 +20948,50 @@ impl InstanceClient {
             "name",
             &n0,
             "projects/*/zones/*/instances/*/userData",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns a piece of what an instance's guest wrote to its first serial
+    /// port, `ttyS0`: the boot loader's, the kernel's and cloud-init's output,
+    /// and anything else the guest prints there. It is recorded whether or not
+    /// anyone reads it, from the moment the instance starts.
+    ///
+    /// Each start of the instance begins a new recording, and so does a move
+    /// to another host. A reboot from inside the guest doesn't. The current
+    /// recording is kept while the instance runs, and the one before it for 24
+    /// hours after it ended; the last 768 KiB to 1 MiB of each are kept, older
+    /// output drops out. A stopped instance's last recording stays readable
+    /// for 24 hours. A terminated instance's output can't be read.
+    ///
+    /// To follow the output, ask again with `offset` set to the answer's
+    /// `next_offset` and the same `recording`. Once the recording has an
+    /// `end_time` and nothing is left to read, ask without a recording to see
+    /// the next one.
+    ///
+    /// What a guest prints is the guest's: it can hold passwords and keys, and
+    /// terminal control sequences. Needs `compute.instance.get_serial_output`
+    /// on the instance, which no viewer role holds. At most 60 requests a
+    /// minute per instance; more are refused with `RESOURCE_EXHAUSTED`, HTTP
+    /// 429 and the reason `RATE_LIMITED`, saying how long to wait. If the
+    /// instance's host doesn't answer, the call fails with
+    /// `SERVICE_UNAVAILABLE`, retryable, never with empty contents.
+    pub async fn get_instance_serial_output(
+        &self,
+        mut request: GetInstanceSerialOutputRequest,
+    ) -> ::core::result::Result<InstanceSerialOutput, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/instances/*/serialOutput",
         )?;
         request.name = n0;
         let query = ::origincloud_core::query(&request, &["name"])?;
