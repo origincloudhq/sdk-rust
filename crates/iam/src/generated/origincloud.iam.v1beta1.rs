@@ -953,10 +953,12 @@ pub struct UndeleteRoleRequest {
     pub request_id: ::prost::alloc::string::String,
 }
 /// One role granted to one member, on its parent: an organization, or one
-/// of its projects. Optionally only on a list of resources there. Only
-/// its list of resources can be changed, with UpdateRoleBinding; to change
-/// anything else, delete the binding and create another.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+/// of its projects. Optionally only on a list of resources there, and only
+/// under a condition. Only its list of resources and its condition's clauses
+/// can be changed, with UpdateRoleBinding; to change anything else, delete
+/// the binding and create another. Copy a binding with its `condition`:
+/// without it, the copy grants more.
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RoleBinding {
     /// The binding's resource name, under the place it grants on:
     /// `organizations/{organization}/roleBindings/{role_binding}` or
@@ -1008,9 +1010,16 @@ pub struct RoleBinding {
     /// parent. Each entry must be a resource in the binding's parent, of a
     /// kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed,
     /// and the binding covers a resource created later under the same name.
-    /// The one field UpdateRoleBinding changes.
+    /// UpdateRoleBinding can change it.
     #[prost(string, repeated, tag = "10")]
     pub resources: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// What has to hold for the binding to grant. Absent: it grants whatever
+    /// the call. Never set on a pending binding. UpdateRoleBinding can replace
+    /// its clauses, and never adds or removes the condition itself. Whatever it
+    /// says, it never grants what leaves its member access after the call, such
+    /// as creating a key or a project: that needs a binding without a condition.
+    #[prost(message, optional, tag = "11")]
+    pub condition: ::core::option::Option<Condition>,
 }
 /// Nested message and enum types in `RoleBinding`.
 pub mod role_binding {
@@ -1058,6 +1067,54 @@ pub mod role_binding {
             }
         }
     }
+}
+/// What has to hold for a role binding to grant: all of its clauses. A
+/// clause whose key the call has no value for doesn't hold.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Condition {
+    /// The clauses, 1 to 10, no two alike. Answered sorted by key, operator
+    /// and values. There is no "or" between them: that is two bindings.
+    #[prost(message, repeated, tag = "1")]
+    pub clauses: ::prost::alloc::vec::Vec<Clause>,
+}
+/// One comparison of a fact about the call with the values listed.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Clause {
+    /// The condition key: which fact about the call is compared. Each key has
+    /// one type of value. Every permission of the binding's role must have a
+    /// value for the key. The keys:
+    /// - `request.time`: when the call is made. Every permission has it. Takes
+    ///    `condition_key::Operator::Before` and `condition_key::Operator::After`.
+    /// - `compute.instance`: the instance a network interface is attached to.
+    ///    `network.interface.attach` has it. Takes `condition_key::Operator::Equals` and
+    ///    `condition_key::Operator::Under`.
+    /// - `compute.instance.owner.database`: the database that instance is run
+    ///    for, if it is run for one. `network.interface.attach` has it. Takes
+    ///    `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
+    /// - `network.interface`: the network interface attached to an instance.
+    ///    `compute.instance.attach_network_interface` has it. Takes
+    ///    `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    /// How the key's value is compared with `values`: one of the operators the
+    /// key takes.
+    /// - `condition_key::Operator::Equals`: it is one of `values`, 1 to 100 full resource names of the
+    ///    key's type.
+    /// - `condition_key::Operator::Under`: it is a resource in one of the projects in `values`, 1 to 100
+    ///    full names, `//resourcemanager.origincloudapis.eu/projects/{project}`.
+    /// - `condition_key::Operator::Before`: it is earlier than the one time in `values`.
+    /// - `condition_key::Operator::After`: it is the one time in `values` or later.
+    ///
+    /// `condition_key::Operator::Unspecified` is refused on create and update. It is answered
+    /// for a comparison this version of the API doesn't know: such a binding
+    /// grants nothing.
+    #[prost(enumeration = "condition_key::Operator", tag = "2")]
+    pub operator: i32,
+    /// What the key's value is compared with, each listed once. For a key of a
+    /// resource, full names, spelled as the resource's own name is. For a time,
+    /// RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.
+    #[prost(string, repeated, tag = "3")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// The request for GetRoleBinding.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1117,7 +1174,7 @@ pub struct ListRoleBindingsResponse {
     pub next_page_token: ::prost::alloc::string::String,
 }
 /// The request for CreateRoleBinding.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateRoleBindingRequest {
     /// Where the binding grants: an organization,
     /// `organizations/{organization}`, or one of its projects,
@@ -1125,7 +1182,7 @@ pub struct CreateRoleBindingRequest {
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The binding to create: its member and role, and optionally its list
-    /// of resources.
+    /// of resources and its condition.
     #[prost(message, optional, tag = "2")]
     pub role_binding: ::core::option::Option<RoleBinding>,
     /// A UUID. A repeat of the request with the same `request_id` within a
@@ -1135,13 +1192,13 @@ pub struct CreateRoleBindingRequest {
     pub request_id: ::prost::alloc::string::String,
 }
 /// The request for UpdateRoleBinding.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpdateRoleBindingRequest {
-    /// The binding to change, by its `name`, with the list of resources to
-    /// limit it to in `resources`. Its other fields are ignored.
+    /// The binding to change, by its `name`, with the new value of each field
+    /// `update_mask` names. Its other fields are ignored.
     #[prost(message, optional, tag = "1")]
     pub role_binding: ::core::option::Option<RoleBinding>,
-    /// The fields to change: `resources`, the only field that can.
+    /// The fields to change: `resources`, `condition` or both.
     #[prost(message, optional, tag = "2")]
     pub update_mask: ::core::option::Option<::origincloud_core::protobuf::FieldMask>,
     /// A UUID. A repeat of the request with the same `request_id` within a
@@ -2104,6 +2161,255 @@ impl<'de> serde::Deserialize<'de> for audit_log_entry::Outcome {
             }
         }
         deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for Clause {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.key.is_empty() {
+            len += 1;
+        }
+        if self.operator != 0 {
+            len += 1;
+        }
+        if !self.values.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.Clause", len)?;
+        if !self.key.is_empty() {
+            struct_ser.serialize_field("key", &self.key)?;
+        }
+        if self.operator != 0 {
+            let v = condition_key::Operator::try_from(self.operator)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.operator),
+                ))?;
+            struct_ser.serialize_field("operator", &v)?;
+        }
+        if !self.values.is_empty() {
+            struct_ser.serialize_field("values", &self.values)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Clause {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["key", "operator", "values"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Key,
+            Operator,
+            Values,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "key" => Ok(GeneratedField::Key),
+                            "operator" => Ok(GeneratedField::Operator),
+                            "values" => Ok(GeneratedField::Values),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Clause;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.Clause")
+            }
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Clause, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut key__ = None;
+                let mut operator__ = None;
+                let mut values__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Key => {
+                            if key__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("key"));
+                            }
+                            key__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Operator => {
+                            if operator__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("operator"));
+                            }
+                            operator__ = Some(
+                                map_.next_value::<condition_key::Operator>()? as i32,
+                            );
+                        }
+                        GeneratedField::Values => {
+                            if values__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("values"));
+                            }
+                            values__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(Clause {
+                    key: key__.unwrap_or_default(),
+                    operator: operator__.unwrap_or_default(),
+                    values: values__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.Clause",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for Condition {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.clauses.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.iam.v1beta1.Condition", len)?;
+        if !self.clauses.is_empty() {
+            struct_ser.serialize_field("clauses", &self.clauses)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Condition {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["clauses"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Clauses,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "clauses" => Ok(GeneratedField::Clauses),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Condition;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter.write_str("struct origincloud.iam.v1beta1.Condition")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<Condition, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut clauses__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Clauses => {
+                            if clauses__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("clauses"));
+                            }
+                            clauses__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(Condition {
+                    clauses: clauses__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.iam.v1beta1.Condition",
+                FIELDS,
+                GeneratedVisitor,
+            )
     }
 }
 impl serde::Serialize for ConditionKey {
@@ -9340,6 +9646,9 @@ impl serde::Serialize for RoleBinding {
         if !self.resources.is_empty() {
             len += 1;
         }
+        if self.condition.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.iam.v1beta1.RoleBinding", len)?;
         if !self.name.is_empty() {
@@ -9367,6 +9676,9 @@ impl serde::Serialize for RoleBinding {
         if !self.resources.is_empty() {
             struct_ser.serialize_field("resources", &self.resources)?;
         }
+        if let Some(v) = self.condition.as_ref() {
+            struct_ser.serialize_field("condition", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -9385,6 +9697,7 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
             "createTime",
             "state",
             "resources",
+            "condition",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -9395,6 +9708,7 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
             CreateTime,
             State,
             Resources,
+            Condition,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -9431,6 +9745,7 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                             }
                             "state" => Ok(GeneratedField::State),
                             "resources" => Ok(GeneratedField::Resources),
+                            "condition" => Ok(GeneratedField::Condition),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -9461,6 +9776,7 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                 let mut create_time__ = None;
                 let mut state__ = None;
                 let mut resources__ = None;
+                let mut condition__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -9507,6 +9823,12 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                             }
                             resources__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Condition => {
+                            if condition__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("condition"));
+                            }
+                            condition__ = map_.next_value()?;
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -9520,6 +9842,7 @@ impl<'de> serde::Deserialize<'de> for RoleBinding {
                     create_time: create_time__,
                     state: state__.unwrap_or_default(),
                     resources: resources__.unwrap_or_default(),
+                    condition: condition__,
                 })
             }
         }
@@ -12882,10 +13205,11 @@ impl RoleClient {
 /// `iam.role.assign` in one project can manage that project's bindings, and
 /// no other. A binding can be limited further, to a list of resources
 /// within its organization or project, such as one of its service
-/// accounts. A member's access is the union of its bindings. Each binding
-/// is managed on its own, so creating, updating or deleting one never
-/// touches another, whoever made it. Of a binding, only `resources` can
-/// change; its member, role and parent never do.
+/// accounts, and by a condition. A member's access is the union of its
+/// bindings. Each binding is managed on its own, so creating, updating or
+/// deleting one never touches another, whoever made it. Of a binding, only
+/// `resources` and the clauses of its `condition` can change; its member,
+/// role and parent never do.
 ///
 /// A binding's `resources` lists the full names of the resources it grants
 /// its role on, such as one secret of a project. A binding with `resources`
@@ -12897,6 +13221,13 @@ impl RoleClient {
 /// binding, and a resource created later under the same name is covered by
 /// it again. Only some kinds of resource can be listed; a service that
 /// offers per-resource access says which of its resources can.
+///
+/// A binding's `condition` holds clauses about the call it is asked to
+/// allow. The binding grants only while every clause holds: only for
+/// instances of one project, say, or only until a given time. Each clause
+/// compares one condition key, a fact about the call, with the values it
+/// lists. A binding without a condition grants whatever the call. For
+/// "either of two conditions", create two bindings.
 ///
 /// A member is named by its full name, one of:
 /// - `//iam.origincloudapis.eu/users/{user}`: a user, by the id of their
@@ -13093,17 +13424,28 @@ impl RoleBindingClient {
     /// counts for any parent, one held on a project only for that project. A
     /// binding with `resources` needs every permission of the role on each
     /// resource it lists: a permission held on the resource's scope counts,
-    /// and so does one held through a binding that lists the resource.
+    /// and so does one held through a binding that lists the resource. A
+    /// permission the caller holds only under a condition counts only for a
+    /// binding whose condition is as narrow or narrower: for each clause of
+    /// the caller's binding, the new one needs a clause on the same key that
+    /// lets nothing more through. For each permission, one binding of the
+    /// caller has to cover the parent, `resources` and `condition` together.
     /// Refused with `NOT_FOUND` when `member` names a user without an enabled
     /// account or a service account of another organization.
     /// Refused with `CONFLICT` when the member already holds the role under
-    /// that parent with the same `resources`; a binding with other `resources`
-    /// stands beside it. Refused
+    /// that parent with the same `resources` and `condition`; a binding that
+    /// differs in either stands beside it. Refused
     /// with `BAD_REQUEST`, naming the entry, when an entry of `resources` isn't
     /// a full name, is a resource of a kind that can't be listed, is outside
     /// the parent, or is listed twice; when
     /// `resources` has more than 100 entries, or lists a kind of resource
-    /// none of the role's permissions applies to. Refused with `BAD_REQUEST`
+    /// none of the role's permissions applies to. Refused with `BAD_REQUEST`,
+    /// naming the part of the clause, when `condition` breaks a rule of
+    /// Condition or Clause. A resource or project a condition names isn't
+    /// looked up: whether it exists is neither checked nor said. Refused with
+    /// `BAD_REQUEST` on `condition` when the role is
+    /// `roles/iam.service-account-token-creator`, which can't be granted under
+    /// a condition. Refused with `BAD_REQUEST`
     /// when the member is a deleted service account, names no service agent
     /// the platform has, or is a service agent and the role isn't one its
     /// service needs. To let a member get an access token for one service
@@ -13114,16 +13456,16 @@ impl RoleBindingClient {
     /// that verified the address is bound, as above. If no enabled account has
     /// verified it, the binding is created `role_binding::State::Pending` and an invitation email
     /// is sent to the address. That also needs `iam.member.create` on the
-    /// organization, and is refused with `BAD_REQUEST` when `resources` is
-    /// set. An address more than one account has verified is refused with
+    /// organization, and is refused with `BAD_REQUEST` when `resources` or
+    /// `condition` is set. An address more than one account has verified is refused with
     /// `CONFLICT`.
     ///
     /// With `member` set to `user:{email}` under a project, the binding is
     /// always created `role_binding::State::Pending` and an invitation email is sent to the
     /// address, whether or not an account has verified it. That needs
     /// `iam.member.create` on the project as well, checked before the address
-    /// is looked up, and is refused with `BAD_REQUEST` when `resources` is
-    /// set.
+    /// is looked up, and is refused with `BAD_REQUEST` when `resources` or
+    /// `condition` is set.
     ///
     /// A pending binding is refused with `CONFLICT` when the address already
     /// holds a pending binding of the role under the same parent. Repeated
@@ -13194,8 +13536,8 @@ impl RoleBindingClient {
         self.service.call(call).await
     }
     /// Removes a role binding. Needs `iam.role.revoke` on its parent and
-    /// every permission of the role there, as
-    /// CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
+    /// every permission of the role there, under its condition if it has one,
+    /// as CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
     /// when it is the organization's last organization-wide binding of
     /// `roles/owner`: bind another owner first. Deleting a pending binding
     /// withdraws the invitation: signing up with its address afterwards
@@ -13254,30 +13596,33 @@ impl RoleBindingClient {
         };
         self.service.call(call).await
     }
-    /// Replaces the list of resources a binding is limited to, and answers
-    /// with the binding as it is now. `update_mask` must be `resources`: no
-    /// other field of a binding can change. The new list replaces the old one
-    /// at once: the member keeps the role on every entry in both throughout,
-    /// gains it on the entries added and loses it on those removed. An empty
-    /// list widens the binding to its whole parent. The new list is checked as
-    /// on CreateRoleBinding, and refused with `BAD_REQUEST` for the same
-    /// entries.
+    /// Changes what a binding is limited to, and answers with the binding as
+    /// it is now. `update_mask` names `resources`, `condition` or both: no
+    /// other field of a binding can change.
+    ///
+    /// `resources` replaces the list of resources: the member keeps the role
+    /// on every entry in both lists throughout, gains it on the entries added
+    /// and loses it on those removed. An empty list widens the binding to its
+    /// whole parent. `condition` replaces all clauses of the binding's
+    /// condition at once. A binding never gains or loses its condition:
+    /// `condition` is refused with `BAD_REQUEST` for a binding without one,
+    /// and when it is absent or has no clauses; create another binding
+    /// instead. What is new is checked as on CreateRoleBinding, and refused
+    /// with `BAD_REQUEST` for the same entries and clauses.
     ///
     /// Needs `iam.role.assign` on the binding's parent, and every permission
-    /// of the role on each resource of the new list and of the old one, as
-    /// CreateRoleBinding and DeleteRoleBinding need: a permission held on the
-    /// parent counts, and so does one held through a binding that lists the
-    /// resource; for a binding on its whole parent, only one held there
-    /// counts. Refused with `NOT_FOUND` when the parent has no such binding,
+    /// of the role under what the binding was limited to and under what it is
+    /// limited to now, as CreateRoleBinding and DeleteRoleBinding need.
+    /// Refused with `NOT_FOUND` when the parent has no such binding,
     /// and with `BAD_REQUEST` when `update_mask` is empty or names
-    /// another field, and for a pending binding, which is on the whole
-    /// organization until it is active. Refused with `CONFLICT`, naming it,
+    /// another field, and for a pending binding, which is on its whole
+    /// parent until it is active. Refused with `CONFLICT`, naming it,
     /// when another binding of the role to the member under the same parent
-    /// already has the new list, or, for an empty list, is on the whole
-    /// parent. Recorded in the audit log, naming the
-    /// entries added and removed, unless the list stayed the same. Repeated
-    /// under its `request_id`, the call answers with the binding as it is now
-    /// and changes nothing.
+    /// already has the same resources and condition, and when another request
+    /// changed the binding meanwhile. Recorded in the audit log, naming the
+    /// entries added and removed and the clauses before and after, unless
+    /// nothing changed. Repeated under its `request_id`, the call answers with
+    /// the binding as it is now and changes nothing.
     pub async fn update_role_binding(
         &self,
         mut request: UpdateRoleBindingRequest,
