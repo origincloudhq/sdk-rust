@@ -1085,12 +1085,12 @@ pub struct Clause {
     /// value for the key. The keys:
     /// - `request.time`: when the call is made. Every permission has it. Takes
     ///    `condition_key::Operator::Before` and `condition_key::Operator::After`.
-    /// - `compute.instance`: the instance a network interface is attached to.
-    ///    `network.interface.attach` has it. Takes `condition_key::Operator::Equals` and
-    ///    `condition_key::Operator::Under`.
+    /// - `compute.instance`: the instance a network interface is attached to,
+    ///    or that runs as a service account. `network.interface.attach` and
+    ///    `iam.service_account.act_as` have it. Takes `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
     /// - `compute.instance.owner.database`: the database that instance is run
-    ///    for, if it is run for one. `network.interface.attach` has it. Takes
-    ///    `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
+    ///    for, if it is run for one. `network.interface.attach` and
+    ///    `iam.service_account.act_as` have it. Takes `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
     /// - `network.interface`: the network interface attached to an instance.
     ///    `compute.instance.attach_network_interface` has it. Takes
     ///    `condition_key::Operator::Equals` and `condition_key::Operator::Under`.
