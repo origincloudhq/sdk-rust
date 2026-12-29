@@ -5,6 +5,7 @@
 // source: origincloud/compute/v1beta1/launch_template.proto
 // source: origincloud/compute/v1beta1/instance.proto
 // source: origincloud/compute/v1beta1/key_pair.proto
+// source: origincloud/compute/v1beta1/network_interface_attachment.proto
 // source: origincloud/compute/v1beta1/placement_group.proto
 // source: origincloud/compute/v1beta1/public_image.proto
 // source: origincloud/compute/v1beta1/volume_attachment.proto
@@ -2359,6 +2360,149 @@ pub struct DeleteKeyPairRequest {
     /// A UUID; a repeat with the same id deletes nothing again.
     #[prost(string, tag = "2")]
     pub request_id: ::prost::alloc::string::String,
+}
+/// A network interface an instance has.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NetworkInterfaceAttachment {
+    /// The attachment's resource name.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The network interface's full name, in the instance's zone. Empty while
+    /// the interface is being created.
+    #[prost(string, tag = "2")]
+    pub network_interface: ::prost::alloc::string::String,
+    /// The interface's place on the instance, unique there. 0 is the primary
+    /// interface, which the instance was launched with.
+    #[prost(int32, optional, tag = "3")]
+    pub device_index: ::core::option::Option<i32>,
+    /// Whether the interface is deleted when the instance is terminated:
+    /// `true` for one the launch created. One that existed before is kept, and
+    /// is `AVAILABLE` again.
+    #[prost(bool, tag = "4")]
+    pub delete_on_termination: bool,
+    /// Where the attachment is.
+    #[prost(enumeration = "network_interface_attachment::State", tag = "5")]
+    pub state: i32,
+    /// Why the attachment is `network_interface_attachment::State::Failed` or `network_interface_attachment::State::ReleaseAbandoned`; empty otherwise.
+    #[prost(string, tag = "6")]
+    pub state_reason: ::prost::alloc::string::String,
+    /// When the attachment was created.
+    #[prost(message, optional, tag = "7")]
+    pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
+    /// The principal that created the attachment, by its full name on iam: the
+    /// one that launched the instance.
+    /// `//iam.origincloudapis.eu/users/{user}`,
+    /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+    /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
+    /// or a platform service agent's or service's name when the platform did.
+    #[prost(string, tag = "8")]
+    pub creator: ::prost::alloc::string::String,
+}
+/// Nested message and enum types in `NetworkInterfaceAttachment`.
+pub mod network_interface_attachment {
+    /// Where the attachment is.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum State {
+        /// Not set.
+        Unspecified = 0,
+        /// The interface is being created or reserved for the instance.
+        Creating = 1,
+        /// The interface is reserved for the instance, and no host has run the
+        /// instance with it yet.
+        Attaching = 2,
+        /// The interface is the instance's, also while the instance is stopped.
+        /// It carries traffic while the instance runs.
+        Attached = 3,
+        /// The instance is being terminated, and the interface is about to be
+        /// released.
+        Detaching = 4,
+        /// The interface is being released.
+        Releasing = 5,
+        /// The platform stopped trying to release the interface, which may still
+        /// be held. `state_reason` says what to do.
+        ReleaseAbandoned = 6,
+        /// The interface couldn't be created or reserved, and `state_reason`
+        /// says why. The attachment holds nothing.
+        Failed = 7,
+    }
+    impl State {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "STATE_UNSPECIFIED",
+                Self::Creating => "CREATING",
+                Self::Attaching => "ATTACHING",
+                Self::Attached => "ATTACHED",
+                Self::Detaching => "DETACHING",
+                Self::Releasing => "RELEASING",
+                Self::ReleaseAbandoned => "RELEASE_ABANDONED",
+                Self::Failed => "FAILED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "CREATING" => Some(Self::Creating),
+                "ATTACHING" => Some(Self::Attaching),
+                "ATTACHED" => Some(Self::Attached),
+                "DETACHING" => Some(Self::Detaching),
+                "RELEASING" => Some(Self::Releasing),
+                "RELEASE_ABANDONED" => Some(Self::ReleaseAbandoned),
+                "FAILED" => Some(Self::Failed),
+                _ => None,
+            }
+        }
+    }
+}
+/// The request for GetNetworkInterfaceAttachment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNetworkInterfaceAttachmentRequest {
+    /// The attachment to return.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+}
+/// The request for ListNetworkInterfaceAttachments.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListNetworkInterfaceAttachmentsRequest {
+    /// The instance whose attachments to list,
+    /// `projects/{project}/zones/{zone}/instances/{instance}`, or `-` for the
+    /// instance to list every instance's in the zone.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The most attachments to return; the server clamps it, and 0 means its
+    /// default.
+    #[prost(int32, tag = "2")]
+    pub page_size: i32,
+    /// A previous response's `next_page_token`, for the page after it.
+    #[prost(string, tag = "3")]
+    pub page_token: ::prost::alloc::string::String,
+}
+/// The response for ListNetworkInterfaceAttachments.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListNetworkInterfaceAttachmentsResponse {
+    /// The attachments on this page.
+    #[prost(message, repeated, tag = "1")]
+    pub network_interface_attachments: ::prost::alloc::vec::Vec<
+        NetworkInterfaceAttachment,
+    >,
+    /// The token for the next page; empty on the last one.
+    #[prost(string, tag = "2")]
+    pub next_page_token: ::prost::alloc::string::String,
 }
 /// A group of instances in one zone that the scheduler places by the
 /// group's strategy.
@@ -6861,6 +7005,119 @@ impl<'de> serde::Deserialize<'de> for GetLaunchTemplateRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.compute.v1beta1.GetLaunchTemplateRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for GetNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.GetNetworkInterfaceAttachmentRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetNetworkInterfaceAttachmentRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.GetNetworkInterfaceAttachmentRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<GetNetworkInterfaceAttachmentRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(GetNetworkInterfaceAttachmentRequest {
+                    name: name__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.GetNetworkInterfaceAttachmentRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -15427,6 +15684,311 @@ impl<'de> serde::Deserialize<'de> for ListLaunchTemplatesResponse {
             )
     }
 }
+impl serde::Serialize for ListNetworkInterfaceAttachmentsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.page_size != 0 {
+            len += 1;
+        }
+        if !self.page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if self.page_size != 0 {
+            struct_ser.serialize_field("pageSize", &self.page_size)?;
+        }
+        if !self.page_token.is_empty() {
+            struct_ser.serialize_field("pageToken", &self.page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListNetworkInterfaceAttachmentsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "page_size",
+            "pageSize",
+            "page_token",
+            "pageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            PageSize,
+            PageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "pageSize" | "page_size" => Ok(GeneratedField::PageSize),
+                            "pageToken" | "page_token" => Ok(GeneratedField::PageToken),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkInterfaceAttachmentsRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListNetworkInterfaceAttachmentsRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut page_size__ = None;
+                let mut page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PageSize => {
+                            if page_size__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageSize"));
+                            }
+                            page_size__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
+                        GeneratedField::PageToken => {
+                            if page_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pageToken"));
+                            }
+                            page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkInterfaceAttachmentsRequest {
+                    parent: parent__.unwrap_or_default(),
+                    page_size: page_size__.unwrap_or_default(),
+                    page_token: page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for ListNetworkInterfaceAttachmentsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.network_interface_attachments.is_empty() {
+            len += 1;
+        }
+        if !self.next_page_token.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsResponse",
+                len,
+            )?;
+        if !self.network_interface_attachments.is_empty() {
+            struct_ser
+                .serialize_field(
+                    "networkInterfaceAttachments",
+                    &self.network_interface_attachments,
+                )?;
+        }
+        if !self.next_page_token.is_empty() {
+            struct_ser.serialize_field("nextPageToken", &self.next_page_token)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListNetworkInterfaceAttachmentsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "network_interface_attachments",
+            "networkInterfaceAttachments",
+            "next_page_token",
+            "nextPageToken",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            NetworkInterfaceAttachments,
+            NextPageToken,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "networkInterfaceAttachments"
+                            | "network_interface_attachments" => {
+                                Ok(GeneratedField::NetworkInterfaceAttachments)
+                            }
+                            "nextPageToken" | "next_page_token" => {
+                                Ok(GeneratedField::NextPageToken)
+                            }
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListNetworkInterfaceAttachmentsResponse;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsResponse",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<ListNetworkInterfaceAttachmentsResponse, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut network_interface_attachments__ = None;
+                let mut next_page_token__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::NetworkInterfaceAttachments => {
+                            if network_interface_attachments__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "networkInterfaceAttachments",
+                                    ),
+                                );
+                            }
+                            network_interface_attachments__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NextPageToken => {
+                            if next_page_token__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("nextPageToken"),
+                                );
+                            }
+                            next_page_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ListNetworkInterfaceAttachmentsResponse {
+                    network_interface_attachments: network_interface_attachments__
+                        .unwrap_or_default(),
+                    next_page_token: next_page_token__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.ListNetworkInterfaceAttachmentsResponse",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for ListPlacementGroupsRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -16768,6 +17330,387 @@ impl<'de> serde::Deserialize<'de> for MapType {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for NetworkInterfaceAttachment {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.network_interface.is_empty() {
+            len += 1;
+        }
+        if self.device_index.is_some() {
+            len += 1;
+        }
+        if self.delete_on_termination {
+            len += 1;
+        }
+        if self.state != 0 {
+            len += 1;
+        }
+        if !self.state_reason.is_empty() {
+            len += 1;
+        }
+        if self.create_time.is_some() {
+            len += 1;
+        }
+        if !self.creator.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.NetworkInterfaceAttachment",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.network_interface.is_empty() {
+            struct_ser.serialize_field("networkInterface", &self.network_interface)?;
+        }
+        if let Some(v) = self.device_index.as_ref() {
+            struct_ser.serialize_field("deviceIndex", v)?;
+        }
+        if self.delete_on_termination {
+            struct_ser
+                .serialize_field("deleteOnTermination", &self.delete_on_termination)?;
+        }
+        if self.state != 0 {
+            let v = network_interface_attachment::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        if !self.state_reason.is_empty() {
+            struct_ser.serialize_field("stateReason", &self.state_reason)?;
+        }
+        if let Some(v) = self.create_time.as_ref() {
+            struct_ser.serialize_field("createTime", v)?;
+        }
+        if !self.creator.is_empty() {
+            struct_ser.serialize_field("creator", &self.creator)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for NetworkInterfaceAttachment {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "name",
+            "network_interface",
+            "networkInterface",
+            "device_index",
+            "deviceIndex",
+            "delete_on_termination",
+            "deleteOnTermination",
+            "state",
+            "state_reason",
+            "stateReason",
+            "create_time",
+            "createTime",
+            "creator",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            NetworkInterface,
+            DeviceIndex,
+            DeleteOnTermination,
+            State,
+            StateReason,
+            CreateTime,
+            Creator,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "networkInterface" | "network_interface" => {
+                                Ok(GeneratedField::NetworkInterface)
+                            }
+                            "deviceIndex" | "device_index" => {
+                                Ok(GeneratedField::DeviceIndex)
+                            }
+                            "deleteOnTermination" | "delete_on_termination" => {
+                                Ok(GeneratedField::DeleteOnTermination)
+                            }
+                            "state" => Ok(GeneratedField::State),
+                            "stateReason" | "state_reason" => {
+                                Ok(GeneratedField::StateReason)
+                            }
+                            "createTime" | "create_time" => {
+                                Ok(GeneratedField::CreateTime)
+                            }
+                            "creator" => Ok(GeneratedField::Creator),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = NetworkInterfaceAttachment;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.NetworkInterfaceAttachment",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<NetworkInterfaceAttachment, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut network_interface__ = None;
+                let mut device_index__ = None;
+                let mut delete_on_termination__ = None;
+                let mut state__ = None;
+                let mut state_reason__ = None;
+                let mut create_time__ = None;
+                let mut creator__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NetworkInterface => {
+                            if network_interface__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("networkInterface"),
+                                );
+                            }
+                            network_interface__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DeviceIndex => {
+                            if device_index__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("deviceIndex"),
+                                );
+                            }
+                            device_index__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::DeleteOnTermination => {
+                            if delete_on_termination__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("deleteOnTermination"),
+                                );
+                            }
+                            delete_on_termination__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(
+                                map_.next_value::<network_interface_attachment::State>()?
+                                    as i32,
+                            );
+                        }
+                        GeneratedField::StateReason => {
+                            if state_reason__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("stateReason"),
+                                );
+                            }
+                            state_reason__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CreateTime => {
+                            if create_time__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createTime"));
+                            }
+                            create_time__ = map_.next_value()?;
+                        }
+                        GeneratedField::Creator => {
+                            if creator__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("creator"));
+                            }
+                            creator__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(NetworkInterfaceAttachment {
+                    name: name__.unwrap_or_default(),
+                    network_interface: network_interface__.unwrap_or_default(),
+                    device_index: device_index__,
+                    delete_on_termination: delete_on_termination__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    state_reason: state_reason__.unwrap_or_default(),
+                    create_time: create_time__,
+                    creator: creator__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.NetworkInterfaceAttachment",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for network_interface_attachment::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Creating => "CREATING",
+            Self::Attaching => "ATTACHING",
+            Self::Attached => "ATTACHED",
+            Self::Detaching => "DETACHING",
+            Self::Releasing => "RELEASING",
+            Self::ReleaseAbandoned => "RELEASE_ABANDONED",
+            Self::Failed => "FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for network_interface_attachment::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "CREATING",
+            "ATTACHING",
+            "ATTACHED",
+            "DETACHING",
+            "RELEASING",
+            "RELEASE_ABANDONED",
+            "FAILED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = network_interface_attachment::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                network_interface_attachment::State::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                network_interface_attachment::State::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => {
+                        Ok(network_interface_attachment::State::Unspecified)
+                    }
+                    "CREATING" => Ok(network_interface_attachment::State::Creating),
+                    "ATTACHING" => Ok(network_interface_attachment::State::Attaching),
+                    "ATTACHED" => Ok(network_interface_attachment::State::Attached),
+                    "DETACHING" => Ok(network_interface_attachment::State::Detaching),
+                    "RELEASING" => Ok(network_interface_attachment::State::Releasing),
+                    "RELEASE_ABANDONED" => {
+                        Ok(network_interface_attachment::State::ReleaseAbandoned)
+                    }
+                    "FAILED" => Ok(network_interface_attachment::State::Failed),
+                    _ => Ok(network_interface_attachment::State::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for NetworkInterfaceSpec {
@@ -21514,6 +22457,103 @@ impl LaunchTemplateClient {
             .with_query(query)
             .idempotent();
         self.service.call(call).await
+    }
+}
+/// Calls `NetworkInterfaceAttachmentService`.
+///
+/// Network interface attachments: which network interfaces of the network
+/// service an instance has, and the place each one takes on the instance. An
+/// instance gets its attachment when it is launched and keeps it until it is
+/// terminated, also while it is stopped.
+#[derive(Clone, Debug)]
+pub struct NetworkInterfaceAttachmentClient {
+    service: ::origincloud_core::Service,
+}
+impl NetworkInterfaceAttachmentClient {
+    /// Returns a client of `NetworkInterfaceAttachmentService` that sends its calls through `client`.
+    pub fn new(client: &::origincloud_core::Client) -> Self {
+        Self {
+            service: client.service("compute", true),
+        }
+    }
+    /// The endpoint the client sends its calls to, which also serves the operations its methods answer with.
+    pub fn service(&self) -> &::origincloud_core::Service {
+        &self.service
+    }
+    /// The same client, whose calls are sent as `options` says instead of as the [`Client`](origincloud_core::Client)'s settings do, such as a mutation that must not be sent twice: `.with_options(CallOptions::new().max_attempts(1))`. See [`CallOptions`](origincloud_core::CallOptions).
+    pub fn with_options(&self, options: ::origincloud_core::CallOptions) -> Self {
+        Self {
+            service: self.service.with_options(options),
+        }
+    }
+    /// Returns a network interface attachment. One whose interface has been
+    /// released isn't found.
+    pub async fn get_network_interface_attachment(
+        &self,
+        mut request: GetNetworkInterfaceAttachmentRequest,
+    ) -> ::core::result::Result<NetworkInterfaceAttachment, ::origincloud_core::Error> {
+        let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/instances/*/networkInterfaceAttachments/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Lists an instance's network interface attachments by device index. With
+    /// `-` for the instance, lists every instance's in the zone. Attachments
+    /// whose interface has been released aren't listed.
+    pub async fn list_network_interface_attachments(
+        &self,
+        mut request: ListNetworkInterfaceAttachmentsRequest,
+    ) -> ::core::result::Result<
+        ListNetworkInterfaceAttachmentsResponse,
+        ::origincloud_core::Error,
+    > {
+        let n0 = self.service.relative_name("parent", &request.parent, &["compute"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/zones/*/instances/*",
+        )?;
+        request.parent = n0;
+        let query = ::origincloud_core::query(&request, &["parent"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::GET,
+                format!("/v1beta1/{p0}/networkInterfaceAttachments"),
+            )
+            .with_query(query)
+            .idempotent();
+        self.service.call(call).await
+    }
+    /// Returns everything [`list_network_interface_attachments`](Self::list_network_interface_attachments) lists from `request`'s page on, fetching the next page as the stream reaches it. A page that fails ends the stream with its error.
+    pub fn all_network_interface_attachments(
+        &self,
+        request: ListNetworkInterfaceAttachmentsRequest,
+    ) -> ::origincloud_core::Pages<NetworkInterfaceAttachment> {
+        let client = self.clone();
+        ::origincloud_core::Pages::new(
+            request,
+            move |request: ListNetworkInterfaceAttachmentsRequest| {
+                let client = client.clone();
+                async move {
+                    let page = client.list_network_interface_attachments(request).await?;
+                    Ok((page.network_interface_attachments, page.next_page_token))
+                }
+            },
+            |
+                request: &mut ListNetworkInterfaceAttachmentsRequest,
+                token: ::std::string::String|
+            request.page_token = token,
+        )
     }
 }
 /// Calls `PlacementGroupService`.
