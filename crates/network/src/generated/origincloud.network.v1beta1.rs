@@ -1017,6 +1017,13 @@ pub struct NetworkInterface {
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
+    /// The full name of the network interface attachment that holds the
+    /// interface, on the compute service; empty while there is none.
+    #[prost(string, tag = "13")]
+    pub attachment: ::prost::alloc::string::String,
+    /// Where that attachment is; unset while there is none.
+    #[prost(enumeration = "network_interface::AttachmentState", tag = "14")]
+    pub attachment_state: i32,
 }
 /// Nested message and enum types in `NetworkInterface`.
 pub mod network_interface {
@@ -1059,6 +1066,71 @@ pub mod network_interface {
                 "STATE_UNSPECIFIED" => Some(Self::Unspecified),
                 "AVAILABLE" => Some(Self::Available),
                 "ATTACHED" => Some(Self::Attached),
+                _ => None,
+            }
+        }
+    }
+    /// Where the attachment that holds the interface is, as the compute
+    /// service's `NetworkInterfaceAttachment` has it in its `state`.
+    #[derive(
+        Clone,
+        Copy,
+        Debug,
+        PartialEq,
+        Eq,
+        Hash,
+        PartialOrd,
+        Ord,
+        ::prost::Enumeration
+    )]
+    #[repr(i32)]
+    pub enum AttachmentState {
+        /// Not set: the interface has no attachment, or its state isn't known
+        /// here for a moment.
+        Unspecified = 0,
+        /// The attachment is `CREATING`.
+        AttachmentCreating = 1,
+        /// The attachment is `ATTACHING`.
+        AttachmentAttaching = 2,
+        /// The attachment is `network_interface::State::Attached`.
+        AttachmentAttached = 3,
+        /// The attachment is `DETACHING`.
+        AttachmentDetaching = 4,
+        /// The attachment is `RELEASING`.
+        AttachmentReleasing = 5,
+        /// The attachment is `RELEASE_ABANDONED`: the interface may stay held.
+        AttachmentReleaseAbandoned = 6,
+        /// The attachment is `network_load_balancer::State::Failed`.
+        AttachmentFailed = 7,
+    }
+    impl AttachmentState {
+        /// String value of the enum field names used in the ProtoBuf definition.
+        ///
+        /// The values are not transformed in any way and thus are considered stable
+        /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+        pub fn as_str_name(&self) -> &'static str {
+            match self {
+                Self::Unspecified => "ATTACHMENT_STATE_UNSPECIFIED",
+                Self::AttachmentCreating => "ATTACHMENT_CREATING",
+                Self::AttachmentAttaching => "ATTACHMENT_ATTACHING",
+                Self::AttachmentAttached => "ATTACHMENT_ATTACHED",
+                Self::AttachmentDetaching => "ATTACHMENT_DETACHING",
+                Self::AttachmentReleasing => "ATTACHMENT_RELEASING",
+                Self::AttachmentReleaseAbandoned => "ATTACHMENT_RELEASE_ABANDONED",
+                Self::AttachmentFailed => "ATTACHMENT_FAILED",
+            }
+        }
+        /// Creates an enum from field names used in the ProtoBuf definition.
+        pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+            match value {
+                "ATTACHMENT_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                "ATTACHMENT_CREATING" => Some(Self::AttachmentCreating),
+                "ATTACHMENT_ATTACHING" => Some(Self::AttachmentAttaching),
+                "ATTACHMENT_ATTACHED" => Some(Self::AttachmentAttached),
+                "ATTACHMENT_DETACHING" => Some(Self::AttachmentDetaching),
+                "ATTACHMENT_RELEASING" => Some(Self::AttachmentReleasing),
+                "ATTACHMENT_RELEASE_ABANDONED" => Some(Self::AttachmentReleaseAbandoned),
+                "ATTACHMENT_FAILED" => Some(Self::AttachmentFailed),
                 _ => None,
             }
         }
@@ -24656,6 +24728,12 @@ impl serde::Serialize for NetworkInterface {
         if !self.tags.is_empty() {
             len += 1;
         }
+        if !self.attachment.is_empty() {
+            len += 1;
+        }
+        if self.attachment_state != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.network.v1beta1.NetworkInterface", len)?;
         if !self.name.is_empty() {
@@ -24695,6 +24773,16 @@ impl serde::Serialize for NetworkInterface {
         if !self.tags.is_empty() {
             struct_ser.serialize_field("tags", &self.tags)?;
         }
+        if !self.attachment.is_empty() {
+            struct_ser.serialize_field("attachment", &self.attachment)?;
+        }
+        if self.attachment_state != 0 {
+            let v = network_interface::AttachmentState::try_from(self.attachment_state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.attachment_state),
+                ))?;
+            struct_ser.serialize_field("attachmentState", &v)?;
+        }
         struct_ser.end()
     }
 }
@@ -24721,6 +24809,9 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
             "createTime",
             "creator",
             "tags",
+            "attachment",
+            "attachment_state",
+            "attachmentState",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -24735,6 +24826,8 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
             CreateTime,
             Creator,
             Tags,
+            Attachment,
+            AttachmentState,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -24783,6 +24876,10 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                             }
                             "creator" => Ok(GeneratedField::Creator),
                             "tags" => Ok(GeneratedField::Tags),
+                            "attachment" => Ok(GeneratedField::Attachment),
+                            "attachmentState" | "attachment_state" => {
+                                Ok(GeneratedField::AttachmentState)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -24818,6 +24915,8 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                 let mut create_time__ = None;
                 let mut creator__ = None;
                 let mut tags__ = None;
+                let mut attachment__ = None;
+                let mut attachment_state__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -24898,6 +24997,23 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                                 map_.next_value::<std::collections::BTreeMap<_, _>>()?,
                             );
                         }
+                        GeneratedField::Attachment => {
+                            if attachment__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("attachment"));
+                            }
+                            attachment__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AttachmentState => {
+                            if attachment_state__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("attachmentState"),
+                                );
+                            }
+                            attachment_state__ = Some(
+                                map_.next_value::<network_interface::AttachmentState>()?
+                                    as i32,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -24915,6 +25031,8 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                     create_time: create_time__,
                     creator: creator__.unwrap_or_default(),
                     tags: tags__.unwrap_or_default(),
+                    attachment: attachment__.unwrap_or_default(),
+                    attachment_state: attachment_state__.unwrap_or_default(),
                 })
             }
         }
@@ -24924,6 +25042,130 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for network_interface::AttachmentState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "ATTACHMENT_STATE_UNSPECIFIED",
+            Self::AttachmentCreating => "ATTACHMENT_CREATING",
+            Self::AttachmentAttaching => "ATTACHMENT_ATTACHING",
+            Self::AttachmentAttached => "ATTACHMENT_ATTACHED",
+            Self::AttachmentDetaching => "ATTACHMENT_DETACHING",
+            Self::AttachmentReleasing => "ATTACHMENT_RELEASING",
+            Self::AttachmentReleaseAbandoned => "ATTACHMENT_RELEASE_ABANDONED",
+            Self::AttachmentFailed => "ATTACHMENT_FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for network_interface::AttachmentState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "ATTACHMENT_STATE_UNSPECIFIED",
+            "ATTACHMENT_CREATING",
+            "ATTACHMENT_ATTACHING",
+            "ATTACHMENT_ATTACHED",
+            "ATTACHMENT_DETACHING",
+            "ATTACHMENT_RELEASING",
+            "ATTACHMENT_RELEASE_ABANDONED",
+            "ATTACHMENT_FAILED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = network_interface::AttachmentState;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                network_interface::AttachmentState::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(
+                                network_interface::AttachmentState::default(),
+                            ))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "ATTACHMENT_STATE_UNSPECIFIED" => {
+                        Ok(network_interface::AttachmentState::Unspecified)
+                    }
+                    "ATTACHMENT_CREATING" => {
+                        Ok(network_interface::AttachmentState::AttachmentCreating)
+                    }
+                    "ATTACHMENT_ATTACHING" => {
+                        Ok(network_interface::AttachmentState::AttachmentAttaching)
+                    }
+                    "ATTACHMENT_ATTACHED" => {
+                        Ok(network_interface::AttachmentState::AttachmentAttached)
+                    }
+                    "ATTACHMENT_DETACHING" => {
+                        Ok(network_interface::AttachmentState::AttachmentDetaching)
+                    }
+                    "ATTACHMENT_RELEASING" => {
+                        Ok(network_interface::AttachmentState::AttachmentReleasing)
+                    }
+                    "ATTACHMENT_RELEASE_ABANDONED" => {
+                        Ok(
+                            network_interface::AttachmentState::AttachmentReleaseAbandoned,
+                        )
+                    }
+                    "ATTACHMENT_FAILED" => {
+                        Ok(network_interface::AttachmentState::AttachmentFailed)
+                    }
+                    _ => Ok(network_interface::AttachmentState::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for network_interface::State {
