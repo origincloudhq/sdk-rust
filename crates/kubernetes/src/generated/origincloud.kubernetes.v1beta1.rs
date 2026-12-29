@@ -373,6 +373,19 @@ pub struct NodePool {
     /// refused with `FAILED_PRECONDITION`.
     #[prost(message, optional, tag = "17")]
     pub upgrade: ::core::option::Option<node_pool::Upgrade>,
+    /// The node pool's nodes, the first launched first. Reading them needs no
+    /// permission on the instances. A node is listed from when its instance has
+    /// a name until the instance is gone, so there may be fewer than
+    /// `node_count` while nodes are launched, and more while some are removed.
+    ///
+    /// A node that `RemoveNodes` or the node pool's deletion chose is `node_pool::node::State::Removing`
+    /// at once. Any other change of an instance shows once the platform next
+    /// looks: within seconds while the node pool is `node_pool::State::Provisioning`, `node_pool::State::Updating`
+    /// or `node_pool::State::Deleting`, and within about a minute while it is `node_pool::State::Running` or its
+    /// upgrade is paused. While the platform can't read the instances, and in a
+    /// `node_pool::State::Failed` node pool, the nodes are as they were last seen.
+    #[prost(message, repeated, tag = "18")]
+    pub nodes: ::prost::alloc::vec::Vec<node_pool::Node>,
 }
 /// Nested message and enum types in `NodePool`.
 pub mod node_pool {
@@ -450,6 +463,81 @@ pub mod node_pool {
                     "STATE_UNSPECIFIED" => Some(Self::Unspecified),
                     "RUNNING" => Some(Self::Running),
                     "PAUSED" => Some(Self::Paused),
+                    _ => None,
+                }
+            }
+        }
+    }
+    /// A node of a node pool: its instance, and where it stands.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Node {
+        /// The node's instance, by its full name,
+        /// `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`,
+        /// as `RemoveNodes` takes it.
+        #[prost(string, tag = "1")]
+        pub instance: ::prost::alloc::string::String,
+        /// Where the node stands.
+        #[prost(enumeration = "node::State", tag = "2")]
+        pub state: i32,
+    }
+    /// Nested message and enum types in `Node`.
+    pub mod node {
+        /// Where a node stands.
+        #[derive(
+            Clone,
+            Copy,
+            Debug,
+            PartialEq,
+            Eq,
+            Hash,
+            PartialOrd,
+            Ord,
+            ::prost::Enumeration
+        )]
+        #[repr(i32)]
+        pub enum State {
+            /// Not set.
+            Unspecified = 0,
+            /// Its instance is starting, or hasn't registered in the cluster yet.
+            Provisioning = 1,
+            /// Its instance is running and has registered in the cluster.
+            Running = 2,
+            /// Its instance was stopped, or is stopping. The node keeps its place in
+            /// the node pool: no other is launched for it.
+            Stopped = 3,
+            /// It leaves the node pool: `RemoveNodes`, a lower node count, an
+            /// upgrade or the node pool's deletion chose it. It is this from then
+            /// on, while it is drained and until its instance is gone.
+            Removing = 4,
+            /// Its instance failed, or didn't register in the cluster within 20
+            /// minutes of its launch. The instance is deleted, and another launched
+            /// in its place while the node pool needs it.
+            Failed = 5,
+        }
+        impl State {
+            /// String value of the enum field names used in the ProtoBuf definition.
+            ///
+            /// The values are not transformed in any way and thus are considered stable
+            /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+            pub fn as_str_name(&self) -> &'static str {
+                match self {
+                    Self::Unspecified => "STATE_UNSPECIFIED",
+                    Self::Provisioning => "PROVISIONING",
+                    Self::Running => "RUNNING",
+                    Self::Stopped => "STOPPED",
+                    Self::Removing => "REMOVING",
+                    Self::Failed => "FAILED",
+                }
+            }
+            /// Creates an enum from field names used in the ProtoBuf definition.
+            pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+                match value {
+                    "STATE_UNSPECIFIED" => Some(Self::Unspecified),
+                    "PROVISIONING" => Some(Self::Provisioning),
+                    "RUNNING" => Some(Self::Running),
+                    "STOPPED" => Some(Self::Stopped),
+                    "REMOVING" => Some(Self::Removing),
+                    "FAILED" => Some(Self::Failed),
                     _ => None,
                 }
             }
@@ -3021,6 +3109,9 @@ impl serde::Serialize for NodePool {
         if self.upgrade.is_some() {
             len += 1;
         }
+        if !self.nodes.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.kubernetes.v1beta1.NodePool", len)?;
         if !self.name.is_empty() {
@@ -3078,6 +3169,9 @@ impl serde::Serialize for NodePool {
         if let Some(v) = self.upgrade.as_ref() {
             struct_ser.serialize_field("upgrade", v)?;
         }
+        if !self.nodes.is_empty() {
+            struct_ser.serialize_field("nodes", &self.nodes)?;
+        }
         struct_ser.end()
     }
 }
@@ -3114,6 +3208,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             "kubernetesVersion",
             "autoscaling",
             "upgrade",
+            "nodes",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -3134,6 +3229,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
             KubernetesVersion,
             Autoscaling,
             Upgrade,
+            Nodes,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3194,6 +3290,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                             }
                             "autoscaling" => Ok(GeneratedField::Autoscaling),
                             "upgrade" => Ok(GeneratedField::Upgrade),
+                            "nodes" => Ok(GeneratedField::Nodes),
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3231,6 +3328,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                 let mut kubernetes_version__ = None;
                 let mut autoscaling__ = None;
                 let mut upgrade__ = None;
+                let mut nodes__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -3361,6 +3459,12 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                             }
                             upgrade__ = map_.next_value()?;
                         }
+                        GeneratedField::Nodes => {
+                            if nodes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("nodes"));
+                            }
+                            nodes__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3384,6 +3488,7 @@ impl<'de> serde::Deserialize<'de> for NodePool {
                     kubernetes_version: kubernetes_version__.unwrap_or_default(),
                     autoscaling: autoscaling__,
                     upgrade: upgrade__,
+                    nodes: nodes__.unwrap_or_default(),
                 })
             }
         }
@@ -3599,6 +3704,232 @@ impl<'de> serde::Deserialize<'de> for node_pool::Autoscaling {
                 FIELDS,
                 GeneratedVisitor,
             )
+    }
+}
+impl serde::Serialize for node_pool::Node {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.instance.is_empty() {
+            len += 1;
+        }
+        if self.state != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct("origincloud.kubernetes.v1beta1.NodePool.Node", len)?;
+        if !self.instance.is_empty() {
+            struct_ser.serialize_field("instance", &self.instance)?;
+        }
+        if self.state != 0 {
+            let v = node_pool::node::State::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(
+                    format!("Invalid variant {}", self.state),
+                ))?;
+            struct_ser.serialize_field("state", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for node_pool::Node {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["instance", "state"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Instance,
+            State,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "instance" => Ok(GeneratedField::Instance),
+                            "state" => Ok(GeneratedField::State),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = node_pool::Node;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str("struct origincloud.kubernetes.v1beta1.NodePool.Node")
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<node_pool::Node, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut instance__ = None;
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Instance => {
+                            if instance__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("instance"));
+                            }
+                            instance__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(
+                                map_.next_value::<node_pool::node::State>()? as i32,
+                            );
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(node_pool::Node {
+                    instance: instance__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.kubernetes.v1beta1.NodePool.Node",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for node_pool::node::State {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "STATE_UNSPECIFIED",
+            Self::Provisioning => "PROVISIONING",
+            Self::Running => "RUNNING",
+            Self::Stopped => "STOPPED",
+            Self::Removing => "REMOVING",
+            Self::Failed => "FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for node_pool::node::State {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "STATE_UNSPECIFIED",
+            "PROVISIONING",
+            "RUNNING",
+            "STOPPED",
+            "REMOVING",
+            "FAILED",
+        ];
+        struct GeneratedVisitor;
+        impl serde::de::Visitor<'_> for GeneratedVisitor {
+            type Value = node_pool::node::State;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", & FIELDS)
+            }
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(node_pool::node::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Signed(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| {
+                        x
+                            .try_into()
+                            .ok()
+                            .or_else(|| Some(node_pool::node::State::default()))
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(
+                            serde::de::Unexpected::Unsigned(v),
+                            &self,
+                        )
+                    })
+            }
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "STATE_UNSPECIFIED" => Ok(node_pool::node::State::Unspecified),
+                    "PROVISIONING" => Ok(node_pool::node::State::Provisioning),
+                    "RUNNING" => Ok(node_pool::node::State::Running),
+                    "STOPPED" => Ok(node_pool::node::State::Stopped),
+                    "REMOVING" => Ok(node_pool::node::State::Removing),
+                    "FAILED" => Ok(node_pool::node::State::Failed),
+                    _ => Ok(node_pool::node::State::default()),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for node_pool::State {
