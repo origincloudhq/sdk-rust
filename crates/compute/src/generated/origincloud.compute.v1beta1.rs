@@ -2372,7 +2372,8 @@ pub struct NetworkInterfaceAttachment {
     #[prost(string, tag = "2")]
     pub network_interface: ::prost::alloc::string::String,
     /// The interface's place on the instance, unique there. 0 is the primary
-    /// interface, which the instance was launched with.
+    /// interface, which the instance was launched with, and can't be given to
+    /// another one. The lowest free one when left out.
     #[prost(int32, optional, tag = "3")]
     pub device_index: ::core::option::Option<i32>,
     /// Whether the interface is deleted when the instance is terminated:
@@ -2390,7 +2391,7 @@ pub struct NetworkInterfaceAttachment {
     #[prost(message, optional, tag = "7")]
     pub create_time: ::core::option::Option<::origincloud_core::protobuf::Timestamp>,
     /// The principal that created the attachment, by its full name on iam: the
-    /// one that launched the instance.
+    /// one that attached the interface, or launched the instance with it.
     /// `//iam.origincloudapis.eu/users/{user}`,
     /// `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
     /// `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
@@ -2424,8 +2425,8 @@ pub mod network_interface_attachment {
         /// The interface is the instance's, also while the instance is stopped.
         /// It carries traffic while the instance runs.
         Attached = 3,
-        /// The instance is being terminated, and the interface is about to be
-        /// released.
+        /// The interface is being detached, or the instance terminated, and the
+        /// interface is about to be released.
         Detaching = 4,
         /// The interface is being released.
         Releasing = 5,
@@ -2503,6 +2504,33 @@ pub struct ListNetworkInterfaceAttachmentsResponse {
     /// The token for the next page; empty on the last one.
     #[prost(string, tag = "2")]
     pub next_page_token: ::prost::alloc::string::String,
+}
+/// The request for CreateNetworkInterfaceAttachment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateNetworkInterfaceAttachmentRequest {
+    /// The instance to attach the interface to,
+    /// `projects/{project}/zones/{zone}/instances/{instance}`.
+    #[prost(string, tag = "1")]
+    pub parent: ::prost::alloc::string::String,
+    /// The attachment to create: its network interface, and optionally its
+    /// device index. One with any other field set is refused.
+    #[prost(message, optional, tag = "2")]
+    pub network_interface_attachment: ::core::option::Option<NetworkInterfaceAttachment>,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation instead of attaching again.
+    #[prost(string, tag = "3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// The request for DeleteNetworkInterfaceAttachment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteNetworkInterfaceAttachmentRequest {
+    /// The attachment to delete, detaching its interface.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// A UUID; a repeat with the same id returns the first request's
+    /// operation.
+    #[prost(string, tag = "2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// A group of instances in one zone that the scheduler places by the
 /// group's strategy.
@@ -4620,6 +4648,164 @@ impl<'de> serde::Deserialize<'de> for CreateLaunchTemplateVersionRequest {
             )
     }
 }
+impl serde::Serialize for CreateNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.parent.is_empty() {
+            len += 1;
+        }
+        if self.network_interface_attachment.is_some() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.CreateNetworkInterfaceAttachmentRequest",
+                len,
+            )?;
+        if !self.parent.is_empty() {
+            struct_ser.serialize_field("parent", &self.parent)?;
+        }
+        if let Some(v) = self.network_interface_attachment.as_ref() {
+            struct_ser.serialize_field("networkInterfaceAttachment", v)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "parent",
+            "network_interface_attachment",
+            "networkInterfaceAttachment",
+            "request_id",
+            "requestId",
+        ];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Parent,
+            NetworkInterfaceAttachment,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "parent" => Ok(GeneratedField::Parent),
+                            "networkInterfaceAttachment"
+                            | "network_interface_attachment" => {
+                                Ok(GeneratedField::NetworkInterfaceAttachment)
+                            }
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateNetworkInterfaceAttachmentRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.CreateNetworkInterfaceAttachmentRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<CreateNetworkInterfaceAttachmentRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut parent__ = None;
+                let mut network_interface_attachment__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Parent => {
+                            if parent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("parent"));
+                            }
+                            parent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::NetworkInterfaceAttachment => {
+                            if network_interface_attachment__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field(
+                                        "networkInterfaceAttachment",
+                                    ),
+                                );
+                            }
+                            network_interface_attachment__ = map_.next_value()?;
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(CreateNetworkInterfaceAttachmentRequest {
+                    parent: parent__.unwrap_or_default(),
+                    network_interface_attachment: network_interface_attachment__,
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.CreateNetworkInterfaceAttachmentRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
 impl serde::Serialize for CreatePlacementGroupRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -5686,6 +5872,135 @@ impl<'de> serde::Deserialize<'de> for DeleteLaunchTemplateVersionRequest {
         deserializer
             .deserialize_struct(
                 "origincloud.compute.v1beta1.DeleteLaunchTemplateVersionRequest",
+                FIELDS,
+                GeneratedVisitor,
+            )
+    }
+}
+impl serde::Serialize for DeleteNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer
+            .serialize_struct(
+                "origincloud.compute.v1beta1.DeleteNetworkInterfaceAttachmentRequest",
+                len,
+            )?;
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DeleteNetworkInterfaceAttachmentRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &["name", "request_id", "requestId"];
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Name,
+            RequestId,
+            __SkipField__,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(
+                deserializer: D,
+            ) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+                impl serde::de::Visitor<'_> for GeneratedVisitor {
+                    type Value = GeneratedField;
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", & FIELDS)
+                    }
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(
+                        self,
+                        value: &str,
+                    ) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "name" => Ok(GeneratedField::Name),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Ok(GeneratedField::__SkipField__),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DeleteNetworkInterfaceAttachmentRequest;
+            fn expecting(
+                &self,
+                formatter: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                formatter
+                    .write_str(
+                        "struct origincloud.compute.v1beta1.DeleteNetworkInterfaceAttachmentRequest",
+                    )
+            }
+            fn visit_map<V>(
+                self,
+                mut map_: V,
+            ) -> std::result::Result<DeleteNetworkInterfaceAttachmentRequest, V::Error>
+            where
+                V: serde::de::MapAccess<'de>,
+            {
+                let mut name__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::__SkipField__ => {
+                            let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(DeleteNetworkInterfaceAttachmentRequest {
+                    name: name__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer
+            .deserialize_struct(
+                "origincloud.compute.v1beta1.DeleteNetworkInterfaceAttachmentRequest",
                 FIELDS,
                 GeneratedVisitor,
             )
@@ -22462,9 +22777,10 @@ impl LaunchTemplateClient {
 /// Calls `NetworkInterfaceAttachmentService`.
 ///
 /// Network interface attachments: which network interfaces of the network
-/// service an instance has, and the place each one takes on the instance. An
-/// instance gets its attachment when it is launched and keeps it until it is
-/// terminated, also while it is stopped.
+/// service an instance has, and the place each one takes on the instance.
+/// Creating one attaches an existing interface, deleting it detaches the
+/// interface. An instance gets its primary interface's attachment when it is
+/// launched and keeps it until it is terminated, also while it is stopped.
 #[derive(Clone, Debug)]
 pub struct NetworkInterfaceAttachmentClient {
     service: ::origincloud_core::Service,
@@ -22553,6 +22869,99 @@ impl NetworkInterfaceAttachmentClient {
                 request: &mut ListNetworkInterfaceAttachmentsRequest,
                 token: ::std::string::String|
             request.page_token = token,
+        )
+    }
+    /// Attaches an `AVAILABLE` network interface to a `instance::State::Stopped` instance in the
+    /// same project and zone. The operation is done once the interface is
+    /// reserved for the instance, which has it from its next start on. It needs
+    /// `compute.instance.attach_network_interface` on the instance and
+    /// `network.interface.attach` on the interface.
+    ///
+    /// An instance has at most one network interface today, the primary one it
+    /// was launched with, so attaching another is refused.
+    ///
+    /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NetworkInterfaceAttachment`] once the change is done.
+    pub async fn create_network_interface_attachment(
+        &self,
+        mut request: CreateNetworkInterfaceAttachmentRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<NetworkInterfaceAttachment>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("parent", &request.parent, &["compute"])?;
+        let p0 = ::origincloud_core::path_value(
+            "parent",
+            &n0,
+            "projects/*/zones/*/instances/*",
+        )?;
+        request.parent = n0;
+        let body = ::origincloud_core::json_body(
+            request
+                .network_interface_attachment
+                .as_ref()
+                .unwrap_or(&::core::default::Default::default()),
+        )?;
+        let query = ::origincloud_core::query(
+            &request,
+            &["parent", "networkInterfaceAttachment"],
+        )?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::POST,
+                format!("/v1beta1/{p0}/networkInterfaceAttachments"),
+            )
+            .with_body(body)
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "origincloud.compute.v1beta1.NetworkInterfaceAttachment",
+            ),
+        )
+    }
+    /// Detaches a network interface from a `instance::State::Stopped` instance; the interface is
+    /// kept and is `AVAILABLE` again. The primary interface can't be detached:
+    /// it goes with the instance. Deleting an attachment that is
+    /// `network_interface_attachment::State::ReleaseAbandoned` tries the release again. The operation is done once
+    /// the interface is released.
+    ///
+    /// It answers with an operation to wait on, which has no result: [`Operation::wait`](origincloud_core::Operation::wait) returns once the change is done.
+    pub async fn delete_network_interface_attachment(
+        &self,
+        mut request: DeleteNetworkInterfaceAttachmentRequest,
+    ) -> ::core::result::Result<
+        ::origincloud_core::Operation<::origincloud_core::protobuf::Empty>,
+        ::origincloud_core::Error,
+    > {
+        if request.request_id.is_empty() {
+            request.request_id = ::origincloud_core::new_request_id();
+        }
+        let n0 = self.service.relative_name("name", &request.name, &["compute"])?;
+        let p0 = ::origincloud_core::path_value(
+            "name",
+            &n0,
+            "projects/*/zones/*/instances/*/networkInterfaceAttachments/*",
+        )?;
+        request.name = n0;
+        let query = ::origincloud_core::query(&request, &["name"])?;
+        let call = ::origincloud_core::Request::new(
+                ::origincloud_core::Method::DELETE,
+                format!("/v1beta1/{p0}"),
+            )
+            .with_query(query)
+            .idempotent();
+        let operation = self.service.call(call).await?;
+        Ok(
+            ::origincloud_core::Operation::new(
+                self.service.clone(),
+                operation,
+                "google.protobuf.Empty",
+            ),
         )
     }
 }
