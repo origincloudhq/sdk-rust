@@ -5341,9 +5341,9 @@ impl HostedZoneClient {
     /// Creates a hosted zone, empty. A public zone starts
     /// `hosted_zone::State::PendingVerification`, with the token to publish in `challenge`; a
     /// private zone starts `hosted_zone::State::Active`. Refused with `BAD_REQUEST` for a name the
-    /// platform keeps for itself, or once the project's or organization's
-    /// quota of zones is used up, and with `PAYMENT_METHOD_REQUIRED` while the
-    /// project has no valid billing.
+    /// platform keeps for itself, with `QUOTA_EXCEEDED` once the project's or
+    /// organization's quota of zones is used up, and with
+    /// `PAYMENT_METHOD_REQUIRED` while the project has no valid billing.
     pub async fn create_hosted_zone(
         &self,
         mut request: CreateHostedZoneRequest,
@@ -5567,9 +5567,9 @@ impl RecordSetClient {
     /// record set of that name and type, or when a CNAME would share its name.
     /// Refused with `BAD_REQUEST` for a name outside the zone, a value its
     /// type doesn't take, an alias to a Floating IP or a network load balancer
-    /// outside the zone's project, an alias to a network load balancer in a
-    /// private zone, or once the project's or organization's quota of record
-    /// sets is used up.
+    /// outside the zone's project, or an alias to a network load balancer in a
+    /// private zone, and with `QUOTA_EXCEEDED` once the project's or
+    /// organization's quota of record sets is used up.
     /// An alias to a resource that was created moments ago may be refused with
     /// `SERVICE_UNAVAILABLE`, retryable.
     pub async fn create_record_set(

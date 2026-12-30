@@ -35320,10 +35320,10 @@ impl NetworkLoadBalancerClient {
     /// associated with a network interface or held by a NAT gateway, a VPN
     /// connection or another network load balancer. An internal part takes an
     /// address of its subnet. Refused with `INVALID_ARGUMENT` naming the field for
-    /// a value out of its range, and once the project's or organization's
-    /// `max_load_balancers` quota is used up, 10 by default. The operation is done
-    /// once the change is recorded; the network load balancer is `network_load_balancer::State::Provisioning`
-    /// until it serves.
+    /// a value out of its range, and with `RESOURCE_EXHAUSTED` once the project's
+    /// or organization's `max_load_balancers` quota is used up, 10 by default. The
+    /// operation is done once the change is recorded; the network load balancer is
+    /// `network_load_balancer::State::Provisioning` until it serves.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`NetworkLoadBalancer`] once the change is done.
     pub async fn create_network_load_balancer(
@@ -35551,7 +35551,7 @@ impl ListenerClient {
     /// same protocol and port is refused with `FAILED_PRECONDITION`. A network
     /// load balancer holds at most 10 listeners by default, as the
     /// `max_listeners_per_load_balancer` quota sets; more are refused with
-    /// `INVALID_ARGUMENT`. The operation is done once the change is recorded.
+    /// `RESOURCE_EXHAUSTED`. The operation is done once the change is recorded.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`Listener`] once the change is done.
     pub async fn create_listener(
@@ -37800,9 +37800,9 @@ impl TargetGroupClient {
     }
     /// Creates a target group in a VPC of the same project and region.
     /// Refused with `INVALID_ARGUMENT` naming the field for a value out of its
-    /// range or a missing target selector, and once the project's or organization's `max_target_groups`
-    /// quota is used up, 20 by default. The operation is done once the change
-    /// is recorded.
+    /// range or a missing target selector, and with `RESOURCE_EXHAUSTED` once the
+    /// project's or organization's `max_target_groups` quota is used up, 20 by
+    /// default. The operation is done once the change is recorded.
     ///
     /// It answers with an operation to wait on: [`Operation::wait`](origincloud_core::Operation::wait) returns the [`TargetGroup`] once the change is done.
     pub async fn create_target_group(
