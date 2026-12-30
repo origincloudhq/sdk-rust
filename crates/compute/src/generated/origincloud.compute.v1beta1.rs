@@ -21603,8 +21603,8 @@ impl HealthCheckClient {
         )
     }
     /// Creates a health check on an instance. Refused with `BAD_REQUEST`
-    /// naming `ipv4_address` when it isn't an address of the instance, and
-    /// naming `quota` when the instance holds its quota of health checks
+    /// naming `ipv4_address` when it isn't an address of the instance, and with
+    /// `QUOTA_EXCEEDED` when the instance holds its quota of health checks
     /// already.
     pub async fn create_health_check(
         &self,
