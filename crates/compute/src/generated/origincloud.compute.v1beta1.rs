@@ -81,6 +81,10 @@ pub struct InstanceType {
     /// burst.
     #[prost(int32, optional, tag = "15")]
     pub network_burst_bandwidth_mbit: ::core::option::Option<i32>,
+    /// The most network interfaces an instance of the type can have, its
+    /// primary one included.
+    #[prost(int32, tag = "16")]
+    pub max_network_interfaces: i32,
 }
 /// Nested message and enum types in `InstanceType`.
 pub mod instance_type {
@@ -11283,6 +11287,9 @@ impl serde::Serialize for InstanceType {
         if self.network_burst_bandwidth_mbit.is_some() {
             len += 1;
         }
+        if self.max_network_interfaces != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.compute.v1beta1.InstanceType", len)?;
         if !self.name.is_empty() {
@@ -11339,6 +11346,10 @@ impl serde::Serialize for InstanceType {
         if let Some(v) = self.network_burst_bandwidth_mbit.as_ref() {
             struct_ser.serialize_field("networkBurstBandwidthMbit", v)?;
         }
+        if self.max_network_interfaces != 0 {
+            struct_ser
+                .serialize_field("maxNetworkInterfaces", &self.max_network_interfaces)?;
+        }
         struct_ser.end()
     }
 }
@@ -11375,6 +11386,8 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             "networkBandwidthMbit",
             "network_burst_bandwidth_mbit",
             "networkBurstBandwidthMbit",
+            "max_network_interfaces",
+            "maxNetworkInterfaces",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -11393,6 +11406,7 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
             LaunchCpuCredits,
             NetworkBandwidthMbit,
             NetworkBurstBandwidthMbit,
+            MaxNetworkInterfaces,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -11457,6 +11471,9 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                             | "network_burst_bandwidth_mbit" => {
                                 Ok(GeneratedField::NetworkBurstBandwidthMbit)
                             }
+                            "maxNetworkInterfaces" | "max_network_interfaces" => {
+                                Ok(GeneratedField::MaxNetworkInterfaces)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -11495,6 +11512,7 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                 let mut launch_cpu_credits__ = None;
                 let mut network_bandwidth_mbit__ = None;
                 let mut network_burst_bandwidth_mbit__ = None;
+                let mut max_network_interfaces__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -11648,6 +11666,18 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                                 >()?
                                 .map(|x| x.0);
                         }
+                        GeneratedField::MaxNetworkInterfaces => {
+                            if max_network_interfaces__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("maxNetworkInterfaces"),
+                                );
+                            }
+                            max_network_interfaces__ = Some(
+                                map_
+                                    .next_value::<::pbjson::private::NumberDeserialize<_>>()?
+                                    .0,
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -11670,6 +11700,7 @@ impl<'de> serde::Deserialize<'de> for InstanceType {
                     launch_cpu_credits: launch_cpu_credits__,
                     network_bandwidth_mbit: network_bandwidth_mbit__,
                     network_burst_bandwidth_mbit: network_burst_bandwidth_mbit__,
+                    max_network_interfaces: max_network_interfaces__.unwrap_or_default(),
                 })
             }
         }
