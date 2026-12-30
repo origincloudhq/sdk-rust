@@ -1322,8 +1322,12 @@ pub struct LaunchTemplateData {
         ::prost::alloc::string::String,
         ::prost::alloc::string::String,
     >,
-    /// The instance's network interfaces, in device order, the boot interface
-    /// first; at most one today. Left empty, the instance gets one interface
+    /// The instance's network interfaces, in the order of their
+    /// `device_index`, the primary first: at most the instance type's
+    /// `max_network_interfaces`. New ones and existing ones can be mixed; an
+    /// existing one is named once. A launch is refused for interfaces in
+    /// different VPCs whose address ranges overlap, and checks the number
+    /// against the type it launches. Left empty, the instance gets one interface
     /// created from an empty spec: in the project's default subnet, with the
     /// VPC's default security group.
     #[prost(message, repeated, tag = "9")]
@@ -1541,10 +1545,12 @@ pub struct Instance {
     /// The image's size on the default storage class when left out.
     #[prost(message, optional, tag = "8")]
     pub boot_volume: ::core::option::Option<BootVolume>,
-    /// The network interfaces' full names, in device order, the boot
-    /// interface first; exactly one today. Each is an existing interface in the instance's
-    /// project and zone that nothing else holds, created with the network
-    /// service: its subnet and security groups are the instance's.
+    /// The network interfaces' full names, in the order of their
+    /// `device_index`, the primary first: at least one, and at most the
+    /// instance type's `max_network_interfaces`. Each is an existing interface
+    /// in the instance's project and zone that nothing else holds, created
+    /// with the network service, and is named once. Interfaces in different
+    /// VPCs whose address ranges overlap are refused.
     /// Terminating the instance releases it, and it stays. An instance
     /// launched from a recipe with an interface spec, or before interfaces
     /// were named at launch, shows the interface created for it once it
@@ -1680,7 +1686,7 @@ pub mod instance {
     pub enum State {
         /// Not set.
         Unspecified = 0,
-        /// Its boot volume and network interface are being created; it starts
+        /// Its boot volume and network interfaces are being created; it starts
         /// on its own once they are ready.
         Initializing = 1,
         /// Being placed on a machine and booted.
@@ -2059,7 +2065,7 @@ pub struct CreateInstanceRequest {
     #[prost(string, tag = "1")]
     pub parent: ::prost::alloc::string::String,
     /// The instance to launch: its type, its image or image family, its key
-    /// pair and its network interface, and optionally its login user, boot
+    /// pair and its network interfaces, and optionally its login user, boot
     /// volume and tags.
     #[prost(message, optional, tag = "2")]
     pub instance: ::core::option::Option<Instance>,
