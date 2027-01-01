@@ -1234,8 +1234,8 @@ pub struct NetworkLoadBalancer {
     #[prost(message, repeated, tag = "4")]
     pub zonal_parts: ::prost::alloc::vec::Vec<ZonalPart>,
     /// The name the network load balancer is reached by, which answers with the
-    /// address of each zonal part that has a healthy target. Empty until the
-    /// name is published.
+    /// address of each zonal part that has a healthy target, or of every zonal
+    /// part while none has one. Empty until the name is published.
     #[prost(string, tag = "5")]
     pub dns_name: ::prost::alloc::string::String,
     /// Where the network load balancer is in serving.
