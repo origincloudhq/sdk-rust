@@ -105,8 +105,7 @@ pub struct ProjectQuota {
 }
 /// How many of each kind of resource are held. Counted continuously, so a
 /// resource just created or deleted can take up to half a minute to show;
-/// a limit is enforced on the exact count. Managed databases aren't counted
-/// here yet: a create past one of their limits is refused naming the usage.
+/// a limit is enforced on the exact count.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QuotaUsage {
     /// Instances that aren't terminated.
@@ -132,6 +131,21 @@ pub struct QuotaUsage {
     /// answered all the same.
     #[prost(int64, optional, tag = "7")]
     pub record_sets: ::core::option::Option<i64>,
+    /// Managed databases, in every state until they are gone, summed over every
+    /// region; unset while they can't be counted, the other figures answered all
+    /// the same.
+    #[prost(int64, optional, tag = "8")]
+    pub databases: ::core::option::Option<i64>,
+    /// vCPUs of managed databases, summed over all their nodes in every region:
+    /// a database with a standby counts twice; unset while they can't be
+    /// counted, the other figures answered all the same.
+    #[prost(int64, optional, tag = "9")]
+    pub database_vcpu: ::core::option::Option<i64>,
+    /// GiB of managed databases' storage, summed over all their nodes in every
+    /// region: a database with a standby counts twice; unset while it can't be
+    /// counted, the other figures answered all the same.
+    #[prost(int64, optional, tag = "10")]
+    pub database_storage_gib: ::core::option::Option<i64>,
 }
 /// An organization: the account its projects, members and billing belong to.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -3312,6 +3326,15 @@ impl serde::Serialize for QuotaUsage {
         if self.record_sets.is_some() {
             len += 1;
         }
+        if self.databases.is_some() {
+            len += 1;
+        }
+        if self.database_vcpu.is_some() {
+            len += 1;
+        }
+        if self.database_storage_gib.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.resourcemanager.v1beta1.QuotaUsage", len)?;
         if self.instances != 0 {
@@ -3363,6 +3386,26 @@ impl serde::Serialize for QuotaUsage {
             #[allow(clippy::needless_borrows_for_generic_args)]
             struct_ser.serialize_field("recordSets", ToString::to_string(&v).as_str())?;
         }
+        if let Some(v) = self.databases.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("databases", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.database_vcpu.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field("databaseVcpu", ToString::to_string(&v).as_str())?;
+        }
+        if let Some(v) = self.database_storage_gib.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser
+                .serialize_field(
+                    "databaseStorageGib",
+                    ToString::to_string(&v).as_str(),
+                )?;
+        }
         struct_ser.end()
     }
 }
@@ -3384,6 +3427,11 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
             "hostedZones",
             "record_sets",
             "recordSets",
+            "databases",
+            "database_vcpu",
+            "databaseVcpu",
+            "database_storage_gib",
+            "databaseStorageGib",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -3394,6 +3442,9 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
             PublicIps,
             HostedZones,
             RecordSets,
+            Databases,
+            DatabaseVcpu,
+            DatabaseStorageGib,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -3432,6 +3483,13 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
                             "recordSets" | "record_sets" => {
                                 Ok(GeneratedField::RecordSets)
                             }
+                            "databases" => Ok(GeneratedField::Databases),
+                            "databaseVcpu" | "database_vcpu" => {
+                                Ok(GeneratedField::DatabaseVcpu)
+                            }
+                            "databaseStorageGib" | "database_storage_gib" => {
+                                Ok(GeneratedField::DatabaseStorageGib)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -3463,6 +3521,9 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
                 let mut public_ips__ = None;
                 let mut hosted_zones__ = None;
                 let mut record_sets__ = None;
+                let mut databases__ = None;
+                let mut database_vcpu__ = None;
+                let mut database_storage_gib__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Instances => {
@@ -3541,6 +3602,46 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
                                 >()?
                                 .map(|x| x.0);
                         }
+                        GeneratedField::Databases => {
+                            if databases__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("databases"));
+                            }
+                            databases__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::DatabaseVcpu => {
+                            if database_vcpu__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("databaseVcpu"),
+                                );
+                            }
+                            database_vcpu__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
+                        GeneratedField::DatabaseStorageGib => {
+                            if database_storage_gib__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("databaseStorageGib"),
+                                );
+                            }
+                            database_storage_gib__ = map_
+                                .next_value::<
+                                    ::std::option::Option<
+                                        ::pbjson::private::NumberDeserialize<_>,
+                                    >,
+                                >()?
+                                .map(|x| x.0);
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -3554,6 +3655,9 @@ impl<'de> serde::Deserialize<'de> for QuotaUsage {
                     public_ips: public_ips__.unwrap_or_default(),
                     hosted_zones: hosted_zones__,
                     record_sets: record_sets__,
+                    databases: databases__,
+                    database_vcpu: database_vcpu__,
+                    database_storage_gib: database_storage_gib__,
                 })
             }
         }
