@@ -989,7 +989,9 @@ pub struct NetworkInterface {
     /// The interface's private IPv4 address.
     #[prost(string, tag = "6")]
     pub ipv4_address: ::prost::alloc::string::String,
-    /// The interface's IPv6 address.
+    /// The interface's IPv6 address. Empty for an interface that has IPv4 alone,
+    /// which an Origin Cloud service can make. Every interface you create has
+    /// one.
     #[prost(string, tag = "7")]
     pub ipv6_address: ::prost::alloc::string::String,
     /// Whether the interface is in use.
