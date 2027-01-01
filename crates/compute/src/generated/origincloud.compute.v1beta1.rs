@@ -1767,7 +1767,8 @@ pub struct InterfaceAddresses {
     /// Its private IPv4 address.
     #[prost(string, tag = "2")]
     pub ipv4_address: ::prost::alloc::string::String,
-    /// Its IPv6 address.
+    /// Its IPv6 address. Empty for an interface that has IPv4 alone, which an
+    /// Origin Cloud service can make.
     #[prost(string, tag = "3")]
     pub ipv6_address: ::prost::alloc::string::String,
 }
