@@ -999,7 +999,8 @@ pub struct NetworkInterface {
     pub state: i32,
     /// The full name of the instance the interface is attached to, on the
     /// compute service; empty while it is
-    /// `network_interface::State::Available`. An instance attaches interfaces when it is launched.
+    /// `network_interface::State::Available`, and always when `managed_by` is set. An instance attaches
+    /// interfaces when it is launched.
     #[prost(string, tag = "9")]
     pub instance: ::prost::alloc::string::String,
     /// When the network interface was created.
@@ -1020,12 +1021,31 @@ pub struct NetworkInterface {
         ::prost::alloc::string::String,
     >,
     /// The full name of the network interface attachment that holds the
-    /// interface, on the compute service; empty while there is none.
+    /// interface, on the compute service; empty while there is none, and always
+    /// when `managed_by` is set.
     #[prost(string, tag = "13")]
     pub attachment: ::prost::alloc::string::String,
     /// Where that attachment is; unset while there is none.
     #[prost(enumeration = "network_interface::AttachmentState", tag = "14")]
     pub attachment_state: i32,
+    /// The full name of the consent to place the interface in the subnet. Only
+    /// Origin Cloud's own services name one, for an interface they place in your
+    /// network: a request of anyone else's that sets it is refused with
+    /// `INVALID_ARGUMENT`. A consent makes one interface: a repeated create
+    /// returns that interface, whatever its `request_id`, and is refused with
+    /// `FAILED_PRECONDITION` once the interface is deleted. It is never returned.
+    #[prost(string, tag = "15")]
+    pub consent: ::prost::alloc::string::String,
+    /// The full name of the resource an Origin Cloud service placed the
+    /// interface for, such as a managed database. Empty for every other
+    /// interface. While it is set, `instance` and `attachment` stay empty: what
+    /// the interface is attached to belongs to the service.
+    #[prost(string, tag = "16")]
+    pub managed_by: ::prost::alloc::string::String,
+    /// The TCP ports the service answers on, when `managed_by` is set. Nothing
+    /// else gets in, whatever the security groups allow.
+    #[prost(int32, repeated, packed = "false", tag = "17")]
+    pub service_ports: ::prost::alloc::vec::Vec<i32>,
 }
 /// Nested message and enum types in `NetworkInterface`.
 pub mod network_interface {
@@ -1185,7 +1205,8 @@ pub struct CreateNetworkInterfaceRequest {
     #[prost(message, optional, tag = "2")]
     pub network_interface: ::core::option::Option<NetworkInterface>,
     /// A UUID; a repeat with the same id returns the first request's
-    /// operation instead of creating a second network interface.
+    /// operation instead of creating a second network interface. With a
+    /// `consent`, the consent alone decides what a repeat is.
     #[prost(string, tag = "3")]
     pub request_id: ::prost::alloc::string::String,
 }
@@ -24736,6 +24757,15 @@ impl serde::Serialize for NetworkInterface {
         if self.attachment_state != 0 {
             len += 1;
         }
+        if !self.consent.is_empty() {
+            len += 1;
+        }
+        if !self.managed_by.is_empty() {
+            len += 1;
+        }
+        if !self.service_ports.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer
             .serialize_struct("origincloud.network.v1beta1.NetworkInterface", len)?;
         if !self.name.is_empty() {
@@ -24785,6 +24815,15 @@ impl serde::Serialize for NetworkInterface {
                 ))?;
             struct_ser.serialize_field("attachmentState", &v)?;
         }
+        if !self.consent.is_empty() {
+            struct_ser.serialize_field("consent", &self.consent)?;
+        }
+        if !self.managed_by.is_empty() {
+            struct_ser.serialize_field("managedBy", &self.managed_by)?;
+        }
+        if !self.service_ports.is_empty() {
+            struct_ser.serialize_field("servicePorts", &self.service_ports)?;
+        }
         struct_ser.end()
     }
 }
@@ -24814,6 +24853,11 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
             "attachment",
             "attachment_state",
             "attachmentState",
+            "consent",
+            "managed_by",
+            "managedBy",
+            "service_ports",
+            "servicePorts",
         ];
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
@@ -24830,6 +24874,9 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
             Tags,
             Attachment,
             AttachmentState,
+            Consent,
+            ManagedBy,
+            ServicePorts,
             __SkipField__,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -24882,6 +24929,11 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                             "attachmentState" | "attachment_state" => {
                                 Ok(GeneratedField::AttachmentState)
                             }
+                            "consent" => Ok(GeneratedField::Consent),
+                            "managedBy" | "managed_by" => Ok(GeneratedField::ManagedBy),
+                            "servicePorts" | "service_ports" => {
+                                Ok(GeneratedField::ServicePorts)
+                            }
                             _ => Ok(GeneratedField::__SkipField__),
                         }
                     }
@@ -24919,6 +24971,9 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                 let mut tags__ = None;
                 let mut attachment__ = None;
                 let mut attachment_state__ = None;
+                let mut consent__ = None;
+                let mut managed_by__ = None;
+                let mut service_ports__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Name => {
@@ -25016,6 +25071,34 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                                     as i32,
                             );
                         }
+                        GeneratedField::Consent => {
+                            if consent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("consent"));
+                            }
+                            consent__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ManagedBy => {
+                            if managed_by__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("managedBy"));
+                            }
+                            managed_by__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ServicePorts => {
+                            if service_ports__.is_some() {
+                                return Err(
+                                    serde::de::Error::duplicate_field("servicePorts"),
+                                );
+                            }
+                            service_ports__ = Some(
+                                map_
+                                    .next_value::<
+                                        Vec<::pbjson::private::NumberDeserialize<_>>,
+                                    >()?
+                                    .into_iter()
+                                    .map(|x| x.0)
+                                    .collect(),
+                            );
+                        }
                         GeneratedField::__SkipField__ => {
                             let _ = map_.next_value::<serde::de::IgnoredAny>()?;
                         }
@@ -25035,6 +25118,9 @@ impl<'de> serde::Deserialize<'de> for NetworkInterface {
                     tags: tags__.unwrap_or_default(),
                     attachment: attachment__.unwrap_or_default(),
                     attachment_state: attachment_state__.unwrap_or_default(),
+                    consent: consent__.unwrap_or_default(),
+                    managed_by: managed_by__.unwrap_or_default(),
+                    service_ports: service_ports__.unwrap_or_default(),
                 })
             }
         }
